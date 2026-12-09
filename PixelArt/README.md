@@ -20,7 +20,9 @@ Cada semana se publicará un nuevo desafío con las siguientes condiciones fijas
 
 ## 🛠️ Cómo Generar el Reto de una Nueva Semana
 
-Cualquier miembro del grupo u organizador de turno puede preparar el reto de la semana siguiendo estos pasos:
+Cada lunes por la mañana (07:13 UTC) el repositorio publica automáticamente el reto de la semana mediante GitHub Actions (`.github/workflows/weekly-challenge.yml`): elige una palabra en español y una paleta aleatoria de Lospec sin repetir anteriores, crea `PixelArt/<AÑO>/w<Nº_SEMANA>/challenge.md` junto a su `palette.pal` y actualiza la galería web. También puede lanzarse a mano desde la pestaña **Actions** (*Publicar reto semanal*) o en local con `python3 scripts/generate_challenge.py`.
+
+Si prefieres prepararlo manualmente, sigue estos pasos:
 
 1. **Obtener el tema aleatorio**:
    - Genera una palabra al azar usando cualquier generador (por ejemplo [PalabrasAleatorias](https://palabrasaleatorias.com/) o similar).

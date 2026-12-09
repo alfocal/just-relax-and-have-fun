@@ -1,0 +1,113 @@
+name: Publicar reto semanal
+
+# Genera cada lunes PixelArt/<año>/w<semana>/challenge.md y palette.pal,
+# lo commitea en main y dispara deploy-pages.yml para actualizar GitHub Pages.
+on:
+  schedule:
+    # Todos los lunes a las 07:13 UTC (08:13 CET / 09:13 CEST en España; fuera de la hora en punto para evitar picos de cron)
+    - cron: '13 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Fecha de referencia (YYYY-MM-DD, opcional; vacío = hoy en España)"
+        required: false
+        type: string
+        default: ""
+      theme:
+        description: "Tema manual (opcional; vacío = palabra aleatoria en español)"
+        required: false
+        type: string
+        default: ""
+      palette:
+        description: "Slug o URL de paleta en Lospec (opcional; vacío = aleatoria)"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: "weekly-challenge"
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.generate.outputs.created }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Comprobar rama main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Este workflow solo puede ejecutarse desde la rama main (para publicar y desplegar GitHub Pages)."
+            exit 1
+          fi
+
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Generar reto de la semana
+        id: generate
+        env:
+          INPUT_DATE: ${{ inputs.date }}
+          INPUT_THEME: ${{ inputs.theme }}
+          INPUT_PALETTE: ${{ inputs.palette }}
+        run: |
+          args=()
+          if [ -n "$INPUT_DATE" ]; then
+            args+=(--date "$INPUT_DATE")
+          fi
+          if [ -n "$INPUT_THEME" ]; then
+            args+=(--theme "$INPUT_THEME")
+          fi
+          if [ -n "$INPUT_PALETTE" ]; then
+            args+=(--palette "$INPUT_PALETTE")
+          fi
+          python3 scripts/generate_challenge.py "${args[@]}"
+
+      - name: Validar la galería con el reto nuevo
+        if: steps.generate.outputs.created == 'true'
+        run: |
+          python3 scripts/build_gallery.py --strict
+
+      - name: Guardar y subir el reto a main
+        id: commit
+        if: steps.generate.outputs.created == 'true'
+        env:
+          CHALLENGE_PATH: ${{ steps.generate.outputs.challenge_path }}
+          PALETTE_PATH: ${{ steps.generate.outputs.palette_path }}
+          WEEK: ${{ steps.generate.outputs.week }}
+        run: |
+          git add -- "$CHALLENGE_PATH" "$PALETTE_PATH"
+          if git diff --cached --quiet; then
+            echo "No hay cambios que subir."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "W${WEEK} - Reto de la semana ${WEEK}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # Un push hecho con GITHUB_TOKEN no dispara on: push en deploy-pages.yml,
+  # así que invocamos directamente el despliegue con el SHA recién subido.
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.created == 'true' && needs.publish.outputs.sha != ''
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      ref: ${{ needs.publish.outputs.sha }}

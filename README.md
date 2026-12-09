@@ -78,7 +78,8 @@ just-relax-and-have-fun/
 ├── .github/workflows/
 │   ├── deploy-pages.yml           # Despliegue a GitHub Pages
 │   ├── validate-submissions.yml   # Revisión automática de cada Pull Request
-│   └── commit-palettes.yml    # Guarda el palette.pal de cada reto nuevo
+│   ├── commit-palettes.yml        # Guarda el palette.pal de retos editados a mano
+│   └── weekly-challenge.yml       # Publica el reto nuevo cada lunes y actualiza la web
 ├── docs/                      # Archivos de la Galería Web (GitHub Pages)
 │   ├── index.html             # Interfaz web retro de la galería
 │   ├── style.css              # Estilos pixel art / retro arcade
@@ -86,6 +87,8 @@ just-relax-and-have-fun/
 │   └── data.json              # Índice generado de retos y obras
 ├── scripts/
 │   ├── build_gallery.py       # Generador del índice de obras y validador de participaciones
+│   ├── generate_challenge.py  # Generador semanal de challenge.md y palette.pal
+│   ├── words_es.txt           # Lista local de palabras en español de respaldo
 │   └── preview.py             # Previsualización local de la galería, igual que en GitHub Pages
 ├── PixelArt/
 │   ├── README.md              # Reglas oficiales y guía paso a paso
