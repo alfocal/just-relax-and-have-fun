@@ -5,6 +5,13 @@ on:
     branches:
       - main
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Referencia o SHA a desplegar (vacío usa el commit del evento)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -22,6 +29,7 @@ jobs:
       - name: Checkout repositorio
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref || github.sha }}
           # Historial completo: build_gallery.py ordena las participaciones por fecha de llegada
           fetch-depth: 0
 

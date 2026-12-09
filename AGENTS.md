@@ -21,11 +21,15 @@ El despliegue copia `docs/*` y `PixelArt/` a `_site/`, así que en producción l
 
 Cada Pull Request ejecuta `.github/workflows/validate-submissions.yml`, que lanza el script con `--strict` y falla si hay errores (en GitHub Actions los problemas salen como anotaciones en los archivos).
 
+Cada lunes a las 07:00 UTC, `.github/workflows/weekly-challenge.yml` ejecuta `scripts/generate_challenge.py` para crear `PixelArt/<año>/w<semana>/challenge.md` (dos dígitos, `w01`..`w53`) y su `palette.pal` (palabra aleatoria en español desde la API pública con respaldo en `scripts/words_es.txt`, más paleta aleatoria de Lospec evitando repetir las usadas), valida con `build_gallery.py --strict`, sube el commit a `main` como `github-actions[bot]` y llama a `.github/workflows/deploy-pages.yml` mediante `workflow_call` con el SHA recién subido (un push con `GITHUB_TOKEN` no dispara `on: push`). Si la semana ya existe, sale sin modificar nada. También admite `workflow_dispatch` con fecha, tema o paleta opcionales.
+
 ## Comandos
 
 ```bash
 python3 scripts/build_gallery.py            # genera docs/data.json y lista avisos/errores
 python3 scripts/build_gallery.py --strict   # igual, pero sale con código 1 si hay errores (lo que corre en las PR)
+python3 scripts/generate_challenge.py --dry-run  # prueba la generación semanal sin escribir archivos
+python3 -m unittest discover -s tests       # pruebas unitarias de generate_challenge.py
 
 # Previsualizar en http://localhost:8000/ (si el puerto está ocupado, usa el siguiente libre)
 python3 scripts/preview.py                   # abre el navegador; --sin-navegador para no abrirlo
@@ -34,7 +38,7 @@ python3 scripts/preview.py --movil           # escucha en toda la red local para
 
 `preview.py` reproduce la estructura de GitHub Pages sin copiar nada (`docs/*` en la raíz, `PixelArt/` al lado), regenera `data.json` en cada carga de la página (la web lo pide con `?v=`), muestra los errores de validación cuando cambian y desactiva la caché. Si se sirve la raíz del repo con `python3 -m http.server`, la galería está en `/docs/`: la web pide las imágenes en `PixelArt/...` y, si fallan, en `../PixelArt/...`.
 
-No hay tests ni linters. Para validar cambios, ejecuta el script, revisa `docs/data.json` y abre la galería.
+Para validar cambios, ejecuta `python3 -m unittest discover -s tests`, `python3 scripts/build_gallery.py --strict`, revisa `docs/data.json` y abre la galería.
 
 ## Convenciones
 
