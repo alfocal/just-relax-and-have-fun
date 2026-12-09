@@ -21,7 +21,7 @@ El despliegue copia `docs/*` y `PixelArt/` a `_site/`, así que en producción l
 
 Cada Pull Request ejecuta `.github/workflows/validate-submissions.yml`, que lanza el script con `--strict` y falla si hay errores (en GitHub Actions los problemas salen como anotaciones en los archivos).
 
-Cada lunes a las 07:00 UTC, `.github/workflows/weekly-challenge.yml` ejecuta `scripts/generate_challenge.py` para crear `PixelArt/<año>/w<semana>/challenge.md` (dos dígitos, `w01`..`w53`) y su `palette.pal` (palabra aleatoria en español desde la API pública con respaldo en `scripts/words_es.txt`, más paleta aleatoria de Lospec evitando repetir las usadas), valida con `build_gallery.py --strict`, sube el commit a `main` como `github-actions[bot]` y llama a `.github/workflows/deploy-pages.yml` mediante `workflow_call` con el SHA recién subido (un push con `GITHUB_TOKEN` no dispara `on: push`). Si la semana ya existe, sale sin modificar nada. También admite `workflow_dispatch` con fecha, tema o paleta opcionales.
+Cada lunes a las 07:13 UTC, `.github/workflows/weekly-challenge.yml` ejecuta `scripts/generate_challenge.py` para crear `PixelArt/<año>/w<semana>/challenge.md` (dos dígitos, `w01`..`w53`) y su `palette.pal` (palabra aleatoria en español desde la API pública con respaldo en `scripts/words_es.txt`, más paleta aleatoria de Lospec evitando repetir las usadas), valida con `build_gallery.py --strict`, sube el commit a `main` como `github-actions[bot]` y llama a `.github/workflows/deploy-pages.yml` mediante `workflow_call` con el SHA recién subido (un push con `GITHUB_TOKEN` no dispara `on: push`). Si la semana ya existe, sale sin modificar nada. También admite `workflow_dispatch` con fecha, tema o paleta opcionales.
 
 ## Comandos
 

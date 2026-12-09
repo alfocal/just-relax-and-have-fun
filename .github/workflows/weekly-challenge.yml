@@ -4,8 +4,8 @@ name: Publicar reto semanal
 # lo commitea en main y dispara deploy-pages.yml para actualizar GitHub Pages.
 on:
   schedule:
-    # Todos los lunes a las 07:00 UTC (08:00 CET / 09:00 CEST en España)
-    - cron: '0 7 * * 1'
+    # Todos los lunes a las 07:13 UTC (08:13 CET / 09:13 CEST en España; fuera de la hora en punto para evitar picos de cron)
+    - cron: '13 7 * * 1'
   workflow_dispatch:
     inputs:
       date:
