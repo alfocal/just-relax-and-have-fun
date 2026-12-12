@@ -18,13 +18,15 @@ PixelArt/<año>/w<semana>/challenge.md            → metadatos del reto
 PixelArt/<año>/w<semana>/<usuario>/*.png|.aseprite → obras de cada autor
         │
         ▼  scripts/build_gallery.py
-docs/data.json (generado, en .gitignore: no se commitea)
+docs/data.json + docs/feed.xml (generados, en .gitignore: no se commitean)
         │
         ▼  docs/index.html + docs/app.js (JS vanilla, sin build)
 GitHub Pages (.github/workflows/deploy-pages.yml en cada push a main)
 ```
 
 El despliegue copia `docs/*` y `PixelArt/` a `_site/`, así que en producción las rutas de imagen (`PixelArt/...`) son relativas a la raíz del sitio. Las imágenes no se duplican.
+
+Feed de los Retos (parte del **Aviso semanal**): `scripts/feed.py` escribe `docs/feed.xml`, un Atom 1.0 que el constructor genera junto a `data.json` y que el despliegue publica en la raíz del sitio (`feed.xml`). Lleva una entrada por **Reto** (solo las semanas con `challenge.md`; nunca una por **Obra**), los últimos 52 de más nuevo a más antiguo. Cada entrada tiene por título «Semana N (AAAA) — <Tema>» (como la Release), un resumen en texto con el **Tema**, la **Paleta** (colores y **Creador de la Paleta**) y las fechas, y enlaza a la URL pública de su semana (`week_url()`). Su fecha (`published` = `updated`) es la llegada en Git de su `challenge.md` (`git_arrivals()`, por eso también necesita el historial completo) o, si no consta, el lunes de su semana a las 07:13 UTC, la hora del cron. Los identificadores son `tag:alfocal.github.io,2026:just-relax-and-have-fun:<año>/w<semana>` (y `…:feed` el del feed): no los cambies, o los lectores repetirán las entradas. El `<updated>` del feed es el de su entrada más reciente. `docs/index.html` lo declara con `<link rel="alternate">` y lo enlaza en la cabecera (`📡 Feed`).
 
 Cada semana tiene su dirección en la galería, la ruta hash `#/<año>/w<semana>` (p. ej. `#/2026/w50`): abre la galería filtrada en ese Reto. Es la URL pública de un Reto, a la que apuntan la Release, el feed y los bots. `docs/app.js` mantiene sincronizados el filtro de semanas y la dirección (`applyWeekRoute()`, `urlForWeek()`): elegir una semana añade una entrada al historial (atrás y adelante las recorren), «Todas las semanas» deja la dirección sin ruta, y una ruta mal formada o a una semana que no existe muestra todas las semanas y se quita de la dirección. Las direcciones son relativas a la página, así que funcionan en `preview.py` y bajo `/just-relax-and-have-fun/`. En Python, la URL de la galería, la del repositorio y el enlace a una semana (`week_url(año, semana)`) salen solo de `scripts/public_urls.py`: no repitas esas cadenas en otros scripts.
 
@@ -35,19 +37,19 @@ Cada lunes a las 07:13 UTC, `.github/workflows/weekly-challenge.yml` ejecuta `sc
 ## Comandos
 
 ```bash
-python3 scripts/build_gallery.py            # genera docs/data.json y lista avisos/errores
+python3 scripts/build_gallery.py            # genera docs/data.json y docs/feed.xml, y lista avisos/errores
 python3 scripts/build_gallery.py --strict   # igual, pero sale con código 1 si hay errores (lo que corre en las PR)
 python3 scripts/generate_challenge.py --dry-run  # prueba la generación semanal sin escribir archivos
-python3 -m unittest discover -s tests       # pruebas de generate_challenge.py, build_gallery.py y public_urls.py
+python3 -m unittest discover -s tests       # pruebas de generate_challenge.py, build_gallery.py (y su feed) y public_urls.py
 
 # Previsualizar en http://localhost:8000/ (si el puerto está ocupado, usa el siguiente libre)
 python3 scripts/preview.py                   # abre el navegador; --sin-navegador para no abrirlo
 python3 scripts/preview.py --movil           # escucha en toda la red local para probar en el móvil
 ```
 
-`preview.py` reproduce la estructura de GitHub Pages sin copiar nada (`docs/*` en la raíz, `PixelArt/` al lado), regenera `data.json` en cada carga de la página (la web lo pide con `?v=`), muestra los errores de validación cuando cambian y desactiva la caché. Si se sirve la raíz del repo con `python3 -m http.server`, la galería está en `/docs/`: la web pide las imágenes en `PixelArt/...` y, si fallan, en `../PixelArt/...`.
+`preview.py` reproduce la estructura de GitHub Pages sin copiar nada (`docs/*` en la raíz, `PixelArt/` al lado), regenera `data.json` y `feed.xml` en cada carga de la página (la web pide `data.json` con `?v=`) y al pedir el feed, muestra los errores de validación cuando cambian y desactiva la caché. Si se sirve la raíz del repo con `python3 -m http.server`, la galería está en `/docs/`: la web pide las imágenes en `PixelArt/...` y, si fallan, en `../PixelArt/...`.
 
-Para validar cambios, ejecuta `python3 -m unittest discover -s tests`, `python3 scripts/build_gallery.py --strict`, revisa `docs/data.json` y abre la galería.
+Para validar cambios, ejecuta `python3 -m unittest discover -s tests`, `python3 scripts/build_gallery.py --strict`, revisa `docs/data.json` y `docs/feed.xml` y abre la galería.
 
 ## Convenciones
 

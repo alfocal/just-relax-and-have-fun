@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 scripts/build_gallery.py
-Genera el índice `docs/data.json` a partir del contenido de `PixelArt/`.
+Genera el índice `docs/data.json` a partir del contenido de `PixelArt/`, y el feed
+Atom de los Retos (`docs/feed.xml`, ver `feed.py`).
 No duplica ningún archivo en el repositorio: apunta directamente a `PixelArt/...`.
 
 También revisa que la galería entienda las participaciones (archivos fuente sin
@@ -18,12 +19,15 @@ import subprocess
 import sys
 import time
 import unicodedata
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+
+import feed
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIXELART_DIR = os.path.join(ROOT_DIR, "PixelArt")
 DOCS_DIR = os.path.join(ROOT_DIR, "docs")
 DATA_FILE = os.path.join(DOCS_DIR, "data.json")
+FEED_FILE = os.path.join(DOCS_DIR, feed.FEED_FILENAME)
 
 IMAGE_EXTENSIONS = {".png", ".gif", ".jpg", ".jpeg", ".webp"}
 SOURCE_EXTENSIONS = {".aseprite", ".ase", ".psd", ".kra", ".clip", ".xcf"}
@@ -344,12 +348,21 @@ def build_submission(author, author_path, rel_dir, arrivals):
         "artworks": list(artworks.values())
     }
 
+def iso_week_exists(year, week_num):
+    try:
+        date.fromisocalendar(int(year), week_num, 1)
+        return True
+    except ValueError:
+        return False
+
 def build_gallery():
-    """Genera docs/data.json y devuelve el número de errores encontrados."""
+    """Genera docs/data.json y docs/feed.xml, y devuelve el número de errores encontrados."""
     print("🎨 Construyendo índice de la galería Pixel Art...")
     os.makedirs(DOCS_DIR, exist_ok=True)
 
     challenges = []
+    # Retos del feed: solo las semanas con challenge.md, de más nueva a más antigua
+    feed_challenges = []
 
     if not os.path.exists(PIXELART_DIR):
         print(f"No se encontró el directorio {PIXELART_DIR}")
@@ -402,9 +415,15 @@ def build_gallery():
                     challenge_entry["submissions"].append(submission)
 
             challenges.append(challenge_entry)
+            if os.path.exists(challenge_md) and iso_week_exists(year, week_num):
+                feed_challenges.append({
+                    **challenge_entry,
+                    "arrivedAt": arrivals.get(f"PixelArt/{year}/{week}/challenge.md"),
+                })
 
+    now = datetime.now(timezone.utc)
     gallery_data = {
-        "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "totalChallenges": len(challenges),
         "totalSubmissions": sum(len(c["submissions"]) for c in challenges),
         "totalArtworks": sum(len(s["artworks"]) for c in challenges for s in c["submissions"]),
@@ -414,12 +433,16 @@ def build_gallery():
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(gallery_data, f, indent=2, ensure_ascii=False)
 
+    with open(FEED_FILE, "w", encoding="utf-8") as f:
+        f.write(feed.render_feed(feed_challenges, now=now))
+
     nojekyll_path = os.path.join(DOCS_DIR, ".nojekyll")
     if not os.path.exists(nojekyll_path):
         with open(nojekyll_path, "w", encoding="utf-8") as f:
             f.write("# NoJekyll\n")
 
     print(f"✅ Índice generado en {DATA_FILE}")
+    print(f"📡 Feed de los Retos generado en {FEED_FILE}")
     print(f"📊 Estadísticas: {gallery_data['totalChallenges']} retos, {gallery_data['totalArtworks']} obras.")
 
     print_problems()
