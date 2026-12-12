@@ -73,7 +73,7 @@ Las obras de los participantes se irán enlazando aquí conforme se añadan medi
 Para unirte al reto de la semana en curso:
 
 ### 1. Prepara tu carpeta personal
-Dentro de la carpeta de la semana correspondiente (`PixelArt/<AÑO>/w<SEMANA>/`), crea una subcarpeta con tu nombre de usuario de GitHub:
+Dentro de la carpeta de la semana correspondiente (`PixelArt/<AÑO>/w<SEMANA>/`), crea una subcarpeta con tu nombre de usuario de GitHub (si subes desde la galería, la página de subida de GitHub la crea por ti; ver el [paso 5](#5-envía-tu-obra)):
 
 ```text
 PixelArt/
@@ -115,22 +115,34 @@ tu_usuario/
 ```
 
 ### 4. Compruébalo en local (opcional)
-Antes de abrir la Pull Request puedes ver cómo quedará la galería con tu obra. Solo necesitas Python 3; desde la carpeta del repositorio:
+Si trabajas con una copia del repositorio en tu ordenador, antes de enviarla puedes ver cómo quedará la galería con tu obra. Solo necesitas Python 3; desde la carpeta del repositorio:
 
 ```bash
 python3 scripts/preview.py
 ```
 
-Se abre la galería en tu navegador (`http://localhost:8000/`), igual que la web publicada. En la terminal verás si la revisión de la PR va a encontrar algún problema con tus archivos. Si cambias algo en tu carpeta, recarga la página. Para salir, pulsa `Ctrl+C`.
+Se abre la galería en tu navegador (`http://localhost:8000/`), igual que la web publicada. En la terminal verás si la revisión automática va a encontrar algún problema con tus archivos. Si cambias algo en tu carpeta, recarga la página. Para salir, pulsa `Ctrl+C`.
 
 ¿Quieres verlo en el móvil? Usa `python3 scripts/preview.py --movil` y abre en el móvil la dirección que aparece (tienen que estar en la misma wifi).
 
-### 5. Enviar mediante Pull Request
+### 5. Envía tu obra
+Hay dos vías. En las dos se revisa automáticamente que la galería entienda tus archivos (por ejemplo, que cada archivo fuente tenga su imagen).
+
+**A. Desde la galería, con la página de subida de GitHub (sin Git)**
+1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), pulsa **✏️ Participa** en la semana del reto.
+2. Escribe tu carpeta de autor: normalmente tu usuario de GitHub (por ejemplo, `sgarcia` para sergiga). La galería la recuerda en tu navegador para la próxima vez.
+3. Pulsa **⬆️ Subir archivos en GitHub**. Se abre la página de subida del repositorio ya en `PixelArt/<AÑO>/w<SEMANA>/tu_carpeta/`, aunque la carpeta aún no exista.
+4. Arrastra tu imagen, tu `.aseprite` y tu timelapse, con los nombres que se explican arriba.
+5. Si eres colaborador del repositorio, deja marcado *Commit directly to the `main` branch* y confirma: tu obra aparecerá en la galería en cuanto se despliegue. Si no lo eres, GitHub te ofrecerá proponer el cambio en una Pull Request.
+
+Cada subida a `main` pasa la misma revisión que las Pull Requests. Si algo falla, el dueño del repositorio se entera y te ayudará a arreglarlo.
+
+**B. Con una Pull Request**
 1. Crea una nueva rama en git (ej. `git checkout -b w42-tu-usuario`).
 2. Añade tu carpeta con tus archivos.
 3. Haz push a tu fork o al repositorio.
 4. Abre una **Pull Request** con un título descriptivo (ej: `W42 - Obra de tu_usuario`).
-5. Se revisará automáticamente que la galería entienda tus archivos (por ejemplo, que cada archivo fuente tenga su imagen). Si algo falla, verás el motivo en la propia PR.
+5. Si la revisión automática encuentra algún problema, verás el motivo en la propia PR.
 6. ¡Una vez revisada y aprobada, tu obra aparecerá automáticamente en la galería web!
 
 ---
