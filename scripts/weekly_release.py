@@ -59,11 +59,15 @@ def release_for_challenge(challenge_path: Path | str) -> WeeklyRelease:
     lines = []
     if meta["dates"]:
         lines.append(f"- **Fechas**: {meta['dates']}")
-    lines.append(f"- **Tema**: {theme}")
+    proposed_by = meta["proposedBy"]
+    # Mención de la Propuesta si el Tema o la Paleta salieron del Banco de retos (GitHub avisa a quien la hizo)
+    theme_mention = f", propuesto por @{proposed_by['theme']}" if proposed_by["theme"] else ""
+    palette_mention = f", propuesta por @{proposed_by['palette']}" if proposed_by["palette"] else ""
+    lines.append(f"- **Tema**: {theme}{theme_mention}")
     lines.append("- **Lienzo**: 32 × 32 px")
     count = len(colors)
     count_text = f" ({count} {'color' if count == 1 else 'colores'})" if count else ""
-    lines.append(f"- **Paleta**: [{palette['name']}]({palette['url']}){count_text}")
+    lines.append(f"- **Paleta**: [{palette['name']}]({palette['url']}){count_text}{palette_mention}")
     if palette.get("creator"):
         lines.append(f"- **Creador de la Paleta**: {palette['creator']}")
     if colors:

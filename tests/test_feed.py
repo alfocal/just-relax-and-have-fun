@@ -163,6 +163,21 @@ class FeedTest(AtomAssertions):
         self.assertEqual(alternate.get("href"), GALLERY + "#/2026/w50")
         self.assertEqual(alternate.get("type"), "text/html")
 
+    def test_entry_mentions_who_proposed_the_theme_and_the_palette(self):
+        md = challenge_md(2026, 51, tema="Brújula").replace(
+            "- **📏 Tamaño:**", "  - Propuesto por @ana\n- **📏 Tamaño:**"
+        ).replace("  - Creador de la paleta:", "  - Propuesta por @bea\n  - Creador de la paleta:")
+        self.gallery.add_challenge("2026", "w51", md)
+
+        entry = self.build_feed().find(A + "entry")
+
+        self.assertEqual(
+            entry.findtext(A + "summary"),
+            "Tema: Brújula, propuesto por @ana"
+            " · Paleta: Homey Honey-12 (2 colores), de Qirlfriend, propuesta por @bea"
+            " · Fechas: 14 Diciembre 2026 - 20 Diciembre 2026",
+        )
+
     def test_publishes_only_the_latest_52_challenges_newest_first(self):
         for year, week in [(2025, n) for n in range(1, 53)] + [(2026, 1), (2026, 2)]:
             self.gallery.add_challenge(str(year), f"w{week:02d}", challenge_md(year, week))

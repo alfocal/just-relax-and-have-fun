@@ -405,6 +405,7 @@ body::before {
 .challenge-heading-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.85rem;
 }
 
@@ -461,9 +462,20 @@ body::before {
   text-decoration: underline;
 }
 
-.palette-creator {
+.palette-creator,
+.proposal-mention {
   color: var(--text-muted);
   font-size: 0.85rem;
+}
+
+/* Quien hizo la Propuesta del Banco de retos: enlace a su perfil de GitHub */
+.proposal-mention a {
+  color: var(--color-cyan);
+  text-decoration: none;
+}
+
+.proposal-mention a:hover {
+  text-decoration: underline;
 }
 
 /* Las muestras miden 16px y se encogen si no caben (móvil) */

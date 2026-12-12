@@ -14,7 +14,6 @@ from pathlib import Path
 import random
 import re
 import sys
-import unicodedata
 import uuid
 import urllib.error
 import urllib.parse
@@ -25,12 +24,12 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import bank  # noqa: E402
 import build_gallery  # noqa: E402
 from public_urls import REPO_URL  # noqa: E402
 import weekly_release  # noqa: E402
 
 LOSPEC_BASE_URL = "https://lospec.com/palette-list"
-LOSPEC_RANDOM_URL = f"{LOSPEC_BASE_URL}/random"
 RANDOM_WORD_API_URL = "https://random-word-api.herokuapp.com/word?lang=es&number=10"
 DEFAULT_WORDS_FILE = SCRIPT_DIR / "words_es.txt"
 DEFAULT_TIMEZONE = ZoneInfo("Europe/Madrid")
@@ -38,7 +37,6 @@ HTTP_TIMEOUT_SECONDS = 15
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 USER_AGENT = f"just-relax-and-have-fun/1.0 (+{REPO_URL})"
 HEX_DIGITS_RE = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
-SLUG_PATH_RE = re.compile(r"/palette-list/([a-zA-Z0-9_-]+)/?$")
 SPANISH_WORD_RE = re.compile(r"^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]{3,20}$")
 
 MONTHS_ES = (
@@ -123,16 +121,6 @@ def _header_get(headers: dict, name: str) -> str:
     return ""
 
 
-def _extract_slug(location_or_slug: str) -> str:
-    text = location_or_slug.strip()
-    parsed = urllib.parse.urlparse(text)
-    match = SLUG_PATH_RE.search(parsed.path)
-    candidate = match.group(1) if match else text
-    if candidate.lower() != "random" and re.fullmatch(r"[a-zA-Z0-9_-]+", candidate):
-        return candidate
-    raise ValueError(f"No se pudo extraer el slug de paleta desde: {location_or_slug!r}")
-
-
 def _normalize_colors(raw_colors) -> tuple[str, ...]:
     if not isinstance(raw_colors, list):
         return ()
@@ -152,14 +140,6 @@ def _normalize_colors(raw_colors) -> tuple[str, ...]:
     return tuple(normalized)
 
 
-def _palette_key(url_or_slug: str) -> str:
-    """Identificador normalizado de una paleta (slug en minúsculas si es de Lospec)."""
-    try:
-        return _extract_slug(url_or_slug).lower()
-    except ValueError:
-        return url_or_slug.strip().rstrip("/").lower()
-
-
 def fetch_lospec_palette(
     used_urls=(),
     *,
@@ -169,7 +149,7 @@ def fetch_lospec_palette(
 ) -> Palette:
     """Obtiene una paleta de Lospec (aleatoria o por slug/URL) evitando repetir las ya usadas."""
     getter = http_get or default_http_get
-    used_keys = {_palette_key(u) for u in used_urls if u}
+    used_keys = {bank.palette_key(u) for u in used_urls if u}
     explicit = slug is not None
     attempts = 1 if explicit else max(1, max_attempts)
     last_error = None
@@ -177,13 +157,13 @@ def fetch_lospec_palette(
     for _ in range(attempts):
         try:
             if explicit:
-                resolved_slug = _extract_slug(slug)
+                resolved_slug = bank.lospec_slug(slug)
             else:
-                status, headers, _ = getter(LOSPEC_RANDOM_URL, follow_redirects=False)
+                status, headers, _ = getter(bank.LOSPEC_RANDOM_URL, follow_redirects=False)
                 if status not in REDIRECT_STATUSES:
                     raise RuntimeError(f"Lospec respondió con estado inesperado {status} al pedir una paleta aleatoria.")
                 location = _header_get(headers, "Location")
-                resolved_slug = _extract_slug(location)
+                resolved_slug = bank.lospec_slug(location)
 
             palette_url = f"{LOSPEC_BASE_URL}/{resolved_slug}"
             if not explicit and resolved_slug.lower() in used_keys:
@@ -241,11 +221,6 @@ class CreateResult:
         return self.status.value
 
 
-def _normalize_theme_key(text: str) -> str:
-    folded = unicodedata.normalize("NFKD", text.strip().lower())
-    return "".join(ch for ch in folded if not unicodedata.combining(ch))
-
-
 def _format_theme(word: str, *, preserve_case: bool = False) -> str:
     cleaned = word.strip()
     if not cleaned:
@@ -255,22 +230,30 @@ def _format_theme(word: str, *, preserve_case: bool = False) -> str:
     return cleaned[0].upper() + cleaned[1:].lower()
 
 
-def _existing_history(pixelart_dir: Path) -> tuple[set[str], set[str]]:
-    """Recoge temas y URLs de paletas ya usados en PixelArt/<año>/<semana>/challenge.md."""
-    used_themes: set[str] = set()
-    used_palette_urls: set[str] = set()
-    if not pixelart_dir.exists():
-        return used_themes, used_palette_urls
+def _select_palette(
+    used_palettes,
+    *,
+    override_slug: str | None,
+    bank_palettes: list[bank.BankEntry],
+    http_get,
+    rng: random.Random,
+) -> tuple[Palette, str | None]:
+    """Paleta del Reto y quien la propuso: la manual, una del Banco sin usar o, si no queda, una al azar.
 
-    for challenge_md in sorted(pixelart_dir.glob("*/*/challenge.md")):
-        meta = build_gallery.parse_challenge_md(str(challenge_md))
-        theme = meta.get("theme") or ""
-        if theme and theme != "Libre":
-            used_themes.add(_normalize_theme_key(theme))
-        palette_url = (meta.get("palette") or {}).get("url") or ""
-        if palette_url and palette_url.rstrip("/") != LOSPEC_RANDOM_URL:
-            used_palette_urls.add(_palette_key(palette_url))
-    return used_themes, used_palette_urls
+    Si una Paleta del Banco ya no está en Lospec, prueba con otra del Banco antes de ir al azar.
+    """
+    if override_slug:
+        return fetch_lospec_palette(slug=override_slug, http_get=http_get), None
+
+    candidates = list(bank_palettes)
+    rng.shuffle(candidates)
+    for entry in candidates:
+        try:
+            return fetch_lospec_palette(slug=entry.value, http_get=http_get), entry.proposed_by
+        except RuntimeError as err:
+            print(f"⚠️ La Paleta del Banco «{entry.value}» no se pudo usar: {err}", file=sys.stderr)
+
+    return fetch_lospec_palette(used_urls=used_palettes, http_get=http_get), None
 
 
 def _find_existing_challenge(pixelart_dir: Path, info: WeekInfo) -> Path | None:
@@ -312,7 +295,7 @@ def _fetch_word_from_api(used_themes: set[str], *, http_get) -> str | None:
             word = item.strip()
             if not SPANISH_WORD_RE.fullmatch(word):
                 continue
-            if _normalize_theme_key(word) in used_themes:
+            if bank.normalize_theme(word) in used_themes:
                 continue
             return _format_theme(word)
     except Exception:
@@ -324,13 +307,23 @@ def _select_theme(
     used_themes: set[str],
     *,
     override_theme: str | None,
+    bank_themes: list[bank.BankEntry],
     words_file: Path,
     http_get,
     rng: random.Random,
-) -> str:
+) -> tuple[str, str | None]:
+    """Tema del Reto y quien lo propuso: el manual, uno del Banco sin usar o, si no queda, uno al azar."""
     if override_theme is not None and override_theme.strip():
-        return _format_theme(override_theme, preserve_case=True)
+        return _format_theme(override_theme, preserve_case=True), None
 
+    if bank_themes:
+        entry = rng.choice(bank_themes)
+        return _format_theme(entry.value, preserve_case=True), entry.proposed_by
+
+    return _random_theme(used_themes, words_file=words_file, http_get=http_get, rng=rng), None
+
+
+def _random_theme(used_themes: set[str], *, words_file: Path, http_get, rng: random.Random) -> str:
     api_word = _fetch_word_from_api(used_themes, http_get=http_get)
     if api_word:
         return api_word
@@ -340,13 +333,23 @@ def _select_theme(
         raise RuntimeError(
             f"La API de palabras aleatorias no respondió y no hay palabras de respaldo en {words_file}."
         )
-    unused = [w for w in local_words if _normalize_theme_key(w) not in used_themes]
+    unused = [w for w in local_words if bank.normalize_theme(w) not in used_themes]
     pool = unused or local_words
     return _format_theme(rng.choice(pool), preserve_case=True)
 
 
-def render_challenge_md(info: WeekInfo, theme: str, palette: Palette) -> str:
-    """Genera el Markdown de `challenge.md` con el formato oficial de la galería."""
+def render_challenge_md(
+    info: WeekInfo,
+    theme: str,
+    palette: Palette,
+    *,
+    theme_proposer: str | None = None,
+    palette_proposer: str | None = None,
+) -> str:
+    """Genera el Markdown de `challenge.md` con el formato oficial de la galería.
+
+    Si el Tema o la Paleta salen del Banco de retos, la ficha menciona a quien hizo la Propuesta.
+    """
     count = len(palette.colors)
     color_unit = "color" if count == 1 else "colores"
     hex_inline = ", ".join(f"`{color}`" for color in palette.colors)
@@ -356,9 +359,15 @@ def render_challenge_md(info: WeekInfo, theme: str, palette: Palette) -> str:
         "",
         f"- **📅 Fechas:** {info.dates}",
         f"- **💡 Tema:** **{theme}**",
+    ]
+    if theme_proposer:
+        lines.append(f"  - Propuesto por @{theme_proposer}")
+    lines.extend([
         "- **📏 Tamaño:** 32 × 32 píxeles",
         f"- **🎨 Paleta:** [{palette.name}]({palette.url}) ({count} {color_unit})",
-    ]
+    ])
+    if palette_proposer:
+        lines.append(f"  - Propuesta por @{palette_proposer}")
     if palette.creator:
         lines.append(f"  - Creador de la paleta: {palette.creator}")
     lines.extend([
@@ -416,24 +425,30 @@ def create_weekly_challenge(
             markdown="",
         )
 
-    used_themes, used_palette_urls = _existing_history(pixelart_dir)
+    used = bank.used_in_challenges(pixelart_dir)
+    challenge_bank = bank.load_bank(root)
     getter = http_get or default_http_get
     resolved_words_file = Path(words_file) if words_file is not None else DEFAULT_WORDS_FILE
     resolved_rng = rng if rng is not None else random.Random()
 
-    chosen_theme = _select_theme(
-        used_themes,
+    chosen_theme, theme_proposer = _select_theme(
+        set(used.themes),
         override_theme=theme,
+        bank_themes=bank.unused_themes(challenge_bank, used),
         words_file=resolved_words_file,
         http_get=getter,
         rng=resolved_rng,
     )
-    palette = fetch_lospec_palette(
-        used_urls=used_palette_urls,
-        slug=palette_slug.strip() if palette_slug and palette_slug.strip() else None,
+    palette, palette_proposer = _select_palette(
+        used.palettes,
+        override_slug=palette_slug.strip() if palette_slug and palette_slug.strip() else None,
+        bank_palettes=bank.unused_palettes(challenge_bank, used),
         http_get=getter,
+        rng=resolved_rng,
     )
-    markdown = render_challenge_md(info, chosen_theme, palette)
+    markdown = render_challenge_md(
+        info, chosen_theme, palette, theme_proposer=theme_proposer, palette_proposer=palette_proposer
+    )
 
     if dry_run:
         return CreateResult(

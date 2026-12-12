@@ -40,6 +40,8 @@ TIMELAPSE_RE = re.compile(r"[\s_\-@]*time-?lapse", re.IGNORECASE)
 DUPLICATE_DIR_RE = re.compile(r"\s(copia|copy)(\s\d+)?$", re.IGNORECASE)
 # Colores de la paleta, escritos entre comillas invertidas: `#2e222f`
 HEX_COLOR_RE = re.compile(r"`(#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))`")
+# Mención de la Propuesta del Banco de retos: "- Propuesto por @ana", "- Propuesta por @bea"
+PROPOSAL_RE = re.compile(r"^[-*]?\s*propuest([oa])\s+por\s+@?([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)\b", re.IGNORECASE)
 # Paleta descargable de cada semana, generada desde los colores de challenge.md
 PALETTE_FILENAME = "palette.pal"
 
@@ -60,7 +62,9 @@ def parse_challenge_md(filepath):
             "url": "https://lospec.com/palette-list/random",
             "creator": None,
             "colors": []
-        }
+        },
+        # Quien hizo la Propuesta del Tema o de la Paleta, si salieron del Banco de retos
+        "proposedBy": {"theme": None, "palette": None},
     }
 
     if not os.path.exists(filepath):
@@ -73,8 +77,17 @@ def parse_challenge_md(filepath):
         print(f"Advertencia al leer {filepath}: {e}")
         return data
 
+    # Campo de primer nivel en el que estamos, para saber de qué es la mención «Propuesto por»
+    section = None
     for line in content.splitlines():
         line_str = line.strip()
+
+        proposal_m = PROPOSAL_RE.match(line_str)
+        if proposal_m:
+            # Sin campo claro, el género lo dice: «propuesto» (el Tema) o «propuesta» (la Paleta)
+            target = section or ("theme" if proposal_m.group(1).lower() == "o" else "palette")
+            data["proposedBy"][target] = proposal_m.group(2)
+            continue
 
         # Título: primer encabezado #
         if line_str.startswith("#") and data["title"] == "Reto Pixel Art":
@@ -89,6 +102,8 @@ def parse_challenge_md(filepath):
         key_part, val_part = line_str.split(":", 1)
         # Solo letras: "- **💡 Tema" -> "tema", "- Creador de la paleta" -> "creadordelapaleta"
         key = re.sub(r"[\W\d_]+", "", key_part.lower())
+        if line.startswith("-"):
+            section = "theme" if key.startswith("tema") else "palette" if key.startswith("paleta") else None
 
         # "Autor de la paleta" es la forma antigua: los challenge.md pasados no se reescriben
         if key.startswith(("creadordelapaleta", "autordelapaleta")):
@@ -358,6 +373,14 @@ def iso_week_exists(year, week_num):
     except ValueError:
         return False
 
+def check_bank():
+    """Da error si el Banco de retos está mal formado: el sorteo del lunes no podría leerlo."""
+    import bank  # aquí y no arriba: bank.py importa este módulo para leer los challenge.md
+    try:
+        bank.load_bank(ROOT_DIR)
+    except bank.BankError as err:
+        report("error", str(err.path), f"Banco de retos mal formado: {err.reason}")
+
 def build_gallery():
     """Genera docs/data.json y docs/feed.xml, y devuelve el número de errores encontrados."""
     print("🎨 Construyendo índice de la galería Pixel Art...")
@@ -372,6 +395,7 @@ def build_gallery():
         return 0
 
     arrivals = git_arrivals()
+    check_bank()
 
     # Buscar años en PixelArt (carpetas numéricas)
     years = sorted([d for d in os.listdir(PIXELART_DIR) if os.path.isdir(os.path.join(PIXELART_DIR, d)) and d.isdigit()], reverse=True)
@@ -398,6 +422,7 @@ def build_gallery():
                 "theme": meta.get("theme") or "Tema semanal",
                 "dates": meta.get("dates") or "",
                 "palette": meta.get("palette"),
+                "proposedBy": meta["proposedBy"],
                 "submissions": []
             }
 
