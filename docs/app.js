@@ -333,6 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="challenge-heading-group">
         <span class="week-tag">${challenge.week.toUpperCase()} · ${challenge.year}</span>
         <h2 class="challenge-theme-title">Tema: <span>${escapeHtml(challenge.theme || 'Libre')}</span></h2>
+        ${proposalMentionHtml('propuesto', challenge.proposedBy?.theme)}
       </div>
       <div class="challenge-header-actions">
         ${challenge.dates ? `<span class="challenge-dates">📅 ${escapeHtml(challenge.dates)}</span>` : ''}
@@ -374,6 +375,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ${escapeHtml(paletteName)} ↗
         </a>
         ${paletteCreator ? `<span class="palette-creator" title="Creador de la Paleta en Lospec">creada por ${escapeHtml(paletteCreator)}</span>` : ''}
+        ${proposalMentionHtml('propuesta', challenge.proposedBy?.palette)}
         ${paletteFile ? `
           <a href="${escapeHtml(assetUrl(paletteFile.path))}" download="${escapeHtml(paletteFile.filename)}" class="btn-icon" title="Descargar la paleta (${escapeHtml(paletteFile.filename)})">⬇️ .pal</a>
         ` : ''}
@@ -616,9 +618,11 @@ document.addEventListener('DOMContentLoaded', () => {
     modalWeek.textContent = `${challenge.week.toUpperCase()} · ${challenge.year}`;
     modalTitle.innerHTML = breakableName(artwork.name);
     modalAuthorName.textContent = `@${submission.author}`;
-    modalTheme.textContent = challenge.theme || 'Libre';
+    const proposedBy = challenge.proposedBy || {};
+    modalTheme.textContent = (challenge.theme || 'Libre') + (proposedBy.theme ? `, propuesto por @${proposedBy.theme}` : '');
     const paletteCreator = challenge.palette?.creator;
-    modalPalette.textContent = (challenge.palette?.name || 'Lospec') + (paletteCreator ? `, creada por ${paletteCreator}` : '');
+    modalPalette.textContent = (challenge.palette?.name || 'Lospec') + (paletteCreator ? `, creada por ${paletteCreator}` : '')
+      + (proposedBy.palette ? `, propuesta por @${proposedBy.palette}` : '');
 
     // Acciones del modal: la imagen, su GIF, su timelapse, sus otras versiones (p. ej. 32x32) y sus archivos fuente
     const downloadLink = (file, icon, extraClass) => `
@@ -754,6 +758,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // partir la línea después de "_", "-" o "." en vez de en mitad de una palabra
   function breakableName(str) {
     return escapeHtml(str).replace(/([_.-])/g, '$1<wbr>');
+  }
+
+  // Mención de quien hizo la Propuesta cuando el Tema o la Paleta salen del Banco de retos:
+  // «propuesto por @ana» (el Tema) o «propuesta por @bea» (la Paleta), con enlace a su perfil de GitHub
+  function proposalMentionHtml(word, user) {
+    if (!user) return '';
+    const profile = `https://github.com/${encodeURIComponent(user)}`;
+    return `<span class="proposal-mention" title="Propuesta del Banco de retos">${word} por <a href="${escapeHtml(profile)}" target="_blank" rel="noopener">@${escapeHtml(user)}</a></span>`;
   }
 
   function escapeHtml(str) {

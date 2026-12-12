@@ -12,15 +12,17 @@ Cada semana se publicará un nuevo desafío con las siguientes condiciones fijas
 | Parámetro | Regla |
 | :--- | :--- |
 | **📏 Tamaño del lienzo** | Exactamente **32 × 32 píxeles** (¡la magia de la baja resolución!). |
-| **🎲 Tema** | **Una palabra al azar** elegida como tema central del reto. |
-| **🎨 Paleta de color** | **Una paleta aleatoria** obtenida de [Lospec Random Palette](https://lospec.com/palette-list/random). *(Solo se pueden usar los colores de dicha paleta)*. |
+| **🎲 Tema** | **Una palabra** que sale **del Banco de retos o al azar**, como tema central del reto. |
+| **🎨 Paleta de color** | **Una paleta de [Lospec](https://lospec.com/palette-list)** que sale **del Banco de retos o al azar** ([Lospec Random Palette](https://lospec.com/palette-list/random)). *(Solo se pueden usar los colores de dicha paleta)*. |
 | **📅 Frecuencia** | Reto semanal (renovado cada semana). |
 
 ---
 
 ## 🛠️ Cómo Generar el Reto de una Nueva Semana
 
-Cada lunes por la mañana (07:13 UTC) el repositorio publica automáticamente el reto de la semana mediante GitHub Actions (`.github/workflows/weekly-challenge.yml`): elige una palabra en español y una paleta aleatoria de Lospec sin repetir anteriores, crea `PixelArt/<AÑO>/w<Nº_SEMANA>/challenge.md` junto a su `palette.pal` y actualiza la galería web. También puede lanzarse a mano desde la pestaña **Actions** (*Publicar reto semanal*) o en local con `python3 scripts/generate_challenge.py`.
+Cada lunes por la mañana (07:13 UTC) el repositorio publica automáticamente el reto de la semana mediante GitHub Actions (`.github/workflows/weekly-challenge.yml`): elige el Tema y la Paleta **del Banco de retos o al azar** (cada uno por separado: primero, al azar entre las Propuestas del Banco que aún no han salido en ningún Reto; si no queda ninguna, una palabra en español y una paleta aleatoria de Lospec sin repetir anteriores), crea `PixelArt/<AÑO>/w<Nº_SEMANA>/challenge.md` junto a su `palette.pal` y actualiza la galería web. Después publica la **Release** de la semana en GitHub (`2026-w51`, «Semana 51 (2026) — Tema»), parte del **Aviso semanal**: lleva las fechas, el Tema, la Paleta con sus colores y su Creador, quién propuso el Tema o la Paleta si salieron del Banco, el enlace a la semana en la galería y el `.pal` adjunto para importarlo en tu editor. Para recibirla, pulsa **Watch → Custom → Releases** en el repositorio. También puede lanzarse a mano desde la pestaña **Actions** (*Publicar reto semanal*) o en local con `python3 scripts/generate_challenge.py`.
+
+El **Banco de retos** está en [`banco/retos.json`](../banco/retos.json): dos listas, `temas` (`{"tema": "Brújula", "propuesto_por": "usuario", "issue": 12}`) y `paletas` (`{"paleta": "slug-de-lospec", "propuesto_por": "usuario", "issue": 13}`). Cuando un Reto usa una de sus Propuestas, su ficha, la galería, la Release y el feed dicen «propuesto por @usuario» (el Tema) o «propuesta por @usuario» (la Paleta). Lo que ya salió no se borra del Banco: el sorteo lo reconoce en los `challenge.md` publicados y no lo repite. El Tema o la Paleta que se fuercen al lanzar el workflow a mano mandan sobre el Banco.
 
 Si prefieres prepararlo manualmente, sigue estos pasos:
 
@@ -43,8 +45,10 @@ Copia y pega este contenido en el `challenge.md` de la semana correspondiente:
 
 - **📅 Fechas:** [Fecha Inicio] - [Fecha Fin]
 - **💡 Tema:** **[PALABRA_ALEATORIA]**
+  - Propuesto por @[usuario]  ← solo si el Tema sale del Banco de retos
 - **📏 Tamaño:** 32 × 32 píxeles
 - **🎨 Paleta:** [[Nombre de la Paleta]](https://lospec.com/palette-list/[slug-paleta]) ([Nº] colores)
+  - Propuesta por @[usuario]  ← solo si la Paleta sale del Banco de retos
   - Creador de la paleta: [Nombre del creador en Lospec]
   - Colores (HEX): `#HEX1`, `#HEX2`, `#HEX3`, `#HEX4`...
 

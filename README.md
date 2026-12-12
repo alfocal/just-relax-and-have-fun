@@ -29,9 +29,9 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
 
 ```
        ┌────────────────────────────────────────────────────────┐
-       │   🎲 TEMA:       1 palabra elegida al azar             │
+       │   🎲 TEMA:       del Banco de retos o al azar          │
        │   📏 TAMAÑO:     32 × 32 píxeles                       │
-       │   🎨 PALETA:     1 paleta aleatoria de Lospec          │
+       │   🎨 PALETA:     del Banco de retos o al azar (Lospec) │
        │   📅 FRECUENCIA: Reto semanal                          │
        └────────────────────────────────────────────────────────┘
 ```
@@ -87,7 +87,7 @@ just-relax-and-have-fun/
 │   ├── participation-issue.yml    # Publica la obra de una issue de participación
 │   ├── validate-submissions.yml   # Revisión automática de cada Pull Request y de cada push a main
 │   ├── commit-palettes.yml        # Guarda el palette.pal de retos editados a mano
-│   └── weekly-challenge.yml       # Publica el reto nuevo cada lunes y actualiza la web
+│   └── weekly-challenge.yml       # Publica el reto nuevo cada lunes, actualiza la web y crea su Release
 ├── docs/                      # Archivos de la Galería Web (GitHub Pages)
 │   ├── index.html             # Interfaz web retro de la galería
 │   ├── style.css              # Estilos pixel art / retro arcade
@@ -97,8 +97,11 @@ just-relax-and-have-fun/
 │   ├── build_gallery.py       # Generador del índice de obras y validador de las obras
 │   ├── generate_challenge.py  # Generador semanal de challenge.md y palette.pal
 │   ├── participation_issue.py # Coloca y revisa la obra de una issue de participación
+│   ├── weekly_release.py      # Título, notas y .pal de la Release de cada semana
 │   ├── words_es.txt           # Lista local de palabras en español de respaldo
 │   └── preview.py             # Previsualización local de la galería, igual que en GitHub Pages
+├── banco/
+│   └── retos.json             # Banco de retos: Temas y Paletas propuestos (empieza vacío)
 ├── PixelArt/
 │   ├── README.md              # Reglas oficiales y guía paso a paso
 │   └── 2026/

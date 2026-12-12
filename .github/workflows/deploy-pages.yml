@@ -38,6 +38,7 @@ jobs:
         with:
           python-version: '3.x'
 
+      # Genera docs/data.json y el feed de los Retos (docs/feed.xml), que se publica en la raíz del sitio
       - name: Generar índice de la galería
         run: |
           python3 scripts/build_gallery.py

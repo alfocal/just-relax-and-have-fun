@@ -4,8 +4,9 @@ scripts/preview.py
 Previsualiza la galería en local antes de abrir una Pull Request.
 
 Sirve la web igual que GitHub Pages (los archivos de `docs/` en la raíz y
-`PixelArt/` al lado) sin copiar nada, y regenera `docs/data.json` cada vez que
-se recarga la página: añade o cambia tus dibujos y pulsa recargar.
+`PixelArt/` al lado) sin copiar nada, y regenera `docs/data.json` y el feed
+`docs/feed.xml` cada vez que se recarga la página o se pide el feed: añade o
+cambia tus dibujos y pulsa recargar.
 
     python3 scripts/preview.py            # abre http://localhost:8000/
     python3 scripts/preview.py --movil    # también desde el móvil (misma wifi)
@@ -61,8 +62,9 @@ class PreviewHandler(http.server.SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def do_GET(self):
-        # La web pide data.json en cada carga: así ve siempre lo que hay ahora en PixelArt/
-        if self.path.split("?", 1)[0] == "/data.json":
+        # La web pide data.json en cada carga: así ve siempre lo que hay ahora en PixelArt/.
+        # El feed también se regenera al pedirlo, para probarlo en un lector de feeds.
+        if self.path.split("?", 1)[0] in ("/data.json", "/feed.xml"):
             with regenerate_lock:
                 regenerate()
                 super().do_GET()
