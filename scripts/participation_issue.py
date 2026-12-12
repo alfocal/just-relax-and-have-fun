@@ -223,13 +223,19 @@ def collect_files(fields, name, download):
 
 
 def gallery_errors(root):
-    """[(ruta, mensaje)] de los errores del constructor de la galería en modo estricto."""
+    """[(ruta, mensaje)] de los errores del constructor de la galería en modo estricto.
+
+    Si el constructor falla sin decir por qué (se rompe), lanza RuntimeError: no es cosa del Autor.
+    """
     env = {**os.environ, "GITHUB_ACTIONS": "true"}  # sus anotaciones son fáciles de leer
-    output = subprocess.run(
+    run = subprocess.run(
         [sys.executable, str(Path(root) / "scripts" / "build_gallery.py"), "--strict"],
         cwd=root, env=env, capture_output=True, encoding="utf-8",
-    ).stdout
-    return GALLERY_ERROR_RE.findall(output)
+    )
+    errors = GALLERY_ERROR_RE.findall(run.stdout)
+    if run.returncode != 0 and not errors:
+        raise RuntimeError(f"build_gallery.py falló sin anotar errores:\n{run.stdout}\n{run.stderr}")
+    return errors
 
 
 def remove_placed(root, placed):
@@ -305,7 +311,11 @@ def process_issue(body, *, association, login, download, root, now):
         target.write_bytes(data)
         placed.append(target.relative_to(root).as_posix())
 
-    errors = gallery_errors(root)
+    try:
+        errors = gallery_errors(root)
+    except RuntimeError:
+        remove_placed(root, placed)
+        raise
     if errors:
         remove_placed(root, placed)
         # Un error fuera de la carpeta del Autor ya estaba en main: no es cosa suya

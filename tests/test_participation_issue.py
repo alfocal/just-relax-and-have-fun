@@ -82,7 +82,9 @@ class Repo:
     def __init__(self, root: Path):
         self.root = root
         (root / "scripts").mkdir()
-        shutil.copy(ROOT_DIR / "scripts" / "build_gallery.py", root / "scripts" / "build_gallery.py")
+        # El constructor importa otros módulos de scripts/ (el feed...): van todos
+        for script in (ROOT_DIR / "scripts").glob("*.py"):
+            shutil.copy(script, root / "scripts" / script.name)
         self.add_week(2026, 50)
 
     def add_week(self, year, week):
@@ -240,6 +242,13 @@ class ParticipationIssueTests(unittest.TestCase):
 
         self.assertEqual(result.status, participation_issue.PUBLISHED, result.message)
         self.assertEqual(result.files, ["PixelArt/2026/w50/MiCarpeta/Gato el negro 2.png"])
+
+    def test_si_el_constructor_de_la_galeria_se_rompe_no_da_la_obra_por_buena(self):
+        (self.repo.root / "scripts" / "build_gallery.py").write_text("raise SystemExit('roto')\n", encoding="utf-8")
+
+        with self.assertRaises(RuntimeError):
+            self.process(issue_body(image=f"![gato]({ASSET}aaa)"), {f"{ASSET}aaa": png()})
+        self.assertFalse((self.repo.root / "PixelArt/2026/w50/alfocal").exists())
 
     def test_sin_semana_ni_carpeta_usa_la_semana_actual_en_espana_y_el_usuario_en_minusculas(self):
         self.repo.add_week(2026, 51)
