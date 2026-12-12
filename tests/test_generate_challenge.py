@@ -313,7 +313,7 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
         self.assertEqual(len(lowered), len(set(lowered)))
 
 
-def write_bank(root: Path, *, temas=(), paletas=()) -> None:
+def write_bank(root: Path, *, temas=(), paletas=(), parejas=()) -> None:
     """Banco de retos en `banco/retos.json`: entradas (texto o slug, usuario, issue)."""
     bank_dir = root / "banco"
     bank_dir.mkdir(parents=True, exist_ok=True)
@@ -321,6 +321,8 @@ def write_bank(root: Path, *, temas=(), paletas=()) -> None:
         "temas": [{"tema": t, "propuesto_por": u, "issue": n} for t, u, n in temas],
         "paletas": [{"paleta": s, "propuesto_por": u, "issue": n} for s, u, n in paletas],
     }
+    for tema, paleta, usuario, issue in parejas:
+        payload["temas"].append({"tema": tema, "paleta": paleta, "propuesto_por": usuario, "issue": issue})
     (bank_dir / "retos.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
@@ -372,6 +374,29 @@ class BankDrawTests(unittest.TestCase):
         parsed = build_gallery.parse_challenge_md(str(result.challenge_path))
         self.assertEqual(parsed["theme"], "Brújula")
         self.assertEqual(parsed["proposedBy"], {"theme": "ana", "palette": None})
+
+    def test_la_pareja_sale_en_el_mismo_reto_y_menciona_a_quien_la_propuso(self):
+        write_bank(self.root, parejas=[("Brújula", "banco-pal", "ana", 12)], paletas=[("otra-banco", "bea", 13)])
+        result = self.generate()
+        self.assertEqual((result.theme, result.palette.slug), ("Brújula", "banco-pal"))
+        parsed = build_gallery.parse_challenge_md(str(result.challenge_path))
+        self.assertEqual(parsed["proposedBy"], {"theme": "ana", "palette": "ana"})
+
+    def test_salta_la_pareja_si_su_paleta_desaparece_o_ya_salio(self):
+        write_challenge(self.root, 2026, 50, "Mar", "banco-pal")
+        for slug in ("banco-pal", "borrada"):
+            with self.subTest(slug=slug):
+                write_bank(self.root, parejas=[("Brújula", slug, "ana", 12)])
+                result = self.generate(dry_run=True)
+                self.assertEqual((result.theme, result.palette.slug), ("Farol", "azar-pal"))
+                self.assertNotIn("@ana", result.markdown)
+
+    def test_con_un_campo_manual_el_otro_no_se_toma_de_una_pareja_pendiente(self):
+        write_bank(self.root, parejas=[("Brújula", "banco-pal", "ana", 12)])
+        result = self.generate(theme="Mar", random_slugs=("banco-pal", "azar-pal"), dry_run=True)
+        self.assertEqual((result.theme, result.palette.slug), ("Mar", "azar-pal"))
+        result = self.generate(palette_slug="otra-banco", word_response=("brújula", "farol"), dry_run=True)
+        self.assertEqual((result.theme, result.palette.slug), ("Farol", "otra-banco"))
 
     def test_palette_comes_from_the_bank_on_its_own_while_the_theme_stays_random(self):
         write_bank(self.root, paletas=[("banco-pal", "bea", 13)])

@@ -1,15 +1,16 @@
 name: Proponer Tema o Paleta
-description: Propón un Tema o una Paleta de Lospec para el Banco de retos. Si se acepta, saldrá algún lunes en un Reto con tu nombre.
+description: Propón un Tema, una Paleta de Lospec o ambos juntos para un Reto semanal.
 title: "Propuesta para el Banco: "
 labels: [banco]
 body:
   - type: markdown
     attributes:
       value: |
-        Cada lunes, el Tema y la Paleta del Reto salen primero del **Banco de retos** (por separado y al azar entre lo que aún no ha salido) y, si no queda nada, al azar. Cuando el dueño del repositorio acepte tu Propuesta, el bot la añadirá al Banco y cerrará esta issue; el Reto que la use dirá «propuesto por @tú».
+        Si se acepta tu Propuesta, entrará en el **Banco de retos**. El Reto que la use mencionará tu usuario de GitHub.
 
         - **Tema**: una palabra en español (o dos, si van juntas) que sirva de punto de partida para dibujar.
         - **Paleta**: tiene que estar publicada en [Lospec](https://lospec.com/palette-list). Pega su enlace o su slug (lo que va después de `palette-list/`). Vale también una paleta tuya, si la publicas allí.
+        - **Tema y Paleta**: se sortearán juntos para el mismo Reto.
 
         No se aceptan Temas ni Paletas que ya hayan salido en un Reto o que ya estén en el Banco.
   - type: dropdown
@@ -20,16 +21,22 @@ body:
       options:
         - Tema
         - Paleta
+        - Tema y Paleta
     validations:
       required: true
   - type: input
     id: propuesta
     attributes:
       label: Propuesta
-      description: El Tema, o el enlace o el slug de la Paleta en Lospec.
-      placeholder: "Brújula · https://lospec.com/palette-list/resurrect-64 · resurrect-64"
+      description: Escribe el Tema. Si solo propones una Paleta, pega aquí su enlace o slug de Lospec.
     validations:
       required: true
+  - type: input
+    id: paleta
+    attributes:
+      label: Paleta para el Tema
+      description: Rellena este campo solo si has elegido «Tema y Paleta». Pega el enlace o el slug de Lospec.
+      placeholder: "https://lospec.com/palette-list/pico-8"
   - type: textarea
     id: por-que
     attributes:

@@ -307,31 +307,41 @@ def _select_theme(
     used_themes: set[str],
     *,
     override_theme: str | None,
+    allow_pairs: bool,
     bank_themes: list[bank.BankEntry],
     words_file: Path,
     http_get,
     rng: random.Random,
-) -> tuple[str, str | None]:
-    """Tema del Reto y quien lo propuso: el manual, uno del Banco sin usar o, si no queda, uno al azar."""
+) -> tuple[str, str | None, Palette | None]:
+    """Elige el Tema y comprueba su Paleta antes de dar por elegida una Propuesta conjunta."""
     if override_theme is not None and override_theme.strip():
-        return _format_theme(override_theme, preserve_case=True), None
+        return _format_theme(override_theme, preserve_case=True), None, None
 
-    if bank_themes:
-        entry = rng.choice(bank_themes)
-        return _format_theme(entry.value, preserve_case=True), entry.proposed_by
+    candidates = [e for e in bank_themes if allow_pairs or not e.paired_palette]
+    rng.shuffle(candidates)
+    for entry in candidates:
+        palette = None
+        if entry.paired_palette:
+            try:
+                palette = fetch_lospec_palette(slug=entry.paired_palette, http_get=http_get)
+            except RuntimeError as err:
+                print(f"⚠️ Se omite la Propuesta conjunta de «{entry.value}». {err}", file=sys.stderr)
+                continue
+        return _format_theme(entry.value, preserve_case=True), entry.proposed_by, palette
 
-    return _random_theme(used_themes, words_file=words_file, http_get=http_get, rng=rng), None
+    reserved = {bank.normalize_theme(e.value) for e in bank_themes if e.paired_palette}
+    return _random_theme(used_themes, reserved, words_file=words_file, http_get=http_get, rng=rng), None, None
 
 
-def _random_theme(used_themes: set[str], *, words_file: Path, http_get, rng: random.Random) -> str:
-    api_word = _fetch_word_from_api(used_themes, http_get=http_get)
+def _random_theme(used_themes: set[str], reserved: set[str], *, words_file: Path, http_get, rng: random.Random) -> str:
+    api_word = _fetch_word_from_api(used_themes | reserved, http_get=http_get)
     if api_word:
         return api_word
 
-    local_words = _load_local_words(words_file)
+    local_words = [w for w in _load_local_words(words_file) if bank.normalize_theme(w) not in reserved]
     if not local_words:
         raise RuntimeError(
-            f"La API de palabras aleatorias no respondió y no hay palabras de respaldo en {words_file}."
+            f"La API no ofreció un Tema disponible y no hay palabras de respaldo disponibles en {words_file}."
         )
     unused = [w for w in local_words if bank.normalize_theme(w) not in used_themes]
     pool = unused or local_words
@@ -431,21 +441,27 @@ def create_weekly_challenge(
     resolved_words_file = Path(words_file) if words_file is not None else DEFAULT_WORDS_FILE
     resolved_rng = rng if rng is not None else random.Random()
 
-    chosen_theme, theme_proposer = _select_theme(
+    palette_slug = (palette_slug or "").strip() or None
+    available_themes = bank.unused_themes(challenge_bank, used)
+    chosen_theme, theme_proposer, palette = _select_theme(
         set(used.themes),
         override_theme=theme,
-        bank_themes=bank.unused_themes(challenge_bank, used),
+        allow_pairs=palette_slug is None,
+        bank_themes=available_themes,
         words_file=resolved_words_file,
         http_get=getter,
         rng=resolved_rng,
     )
-    palette, palette_proposer = _select_palette(
-        used.palettes,
-        override_slug=palette_slug.strip() if palette_slug and palette_slug.strip() else None,
-        bank_palettes=bank.unused_palettes(challenge_bank, used),
-        http_get=getter,
-        rng=resolved_rng,
-    )
+    palette_proposer = theme_proposer
+    if palette is None:
+        reserved = {bank.palette_key(e.paired_palette) for e in available_themes if e.paired_palette}
+        palette, palette_proposer = _select_palette(
+            used.palettes | reserved,
+            override_slug=palette_slug,
+            bank_palettes=bank.unused_palettes(challenge_bank, used),
+            http_get=getter,
+            rng=resolved_rng,
+        )
     palette_path = week_dir / build_gallery.palette_download_name(palette.name)
     markdown = render_challenge_md(
         info, chosen_theme, palette, theme_proposer=theme_proposer, palette_proposer=palette_proposer

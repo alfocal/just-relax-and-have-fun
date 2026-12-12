@@ -37,7 +37,7 @@ Colección curada de **Temas** y **Paletas** propuestos, de la que se sortea pri
 _Evitar_: pool, cola, lista de propuestas.
 
 **Propuesta**
-Sugerencia de un **Tema** o una **Paleta** para el **Banco de retos**, pendiente de aceptar. Cuando un **Reto** usa una **Propuesta**, menciona a quien la hizo.
+Sugerencia de un **Tema**, una **Paleta** o ambos juntos para el **Banco de retos**, pendiente de aceptar. Cuando un **Reto** usa una **Propuesta**, menciona a quien la hizo.
 _Evitar_: sugerencia, idea, petición.
 
 **Aviso semanal**
