@@ -3,7 +3,7 @@
    ========================================================================== */
 
 :root,
-[data-theme="dark"] {
+[data-appearance="dark"] {
   --bg-dark: #0f111a;
   --bg-card: #181b2a;
   --bg-card-hover: #1f2337;
@@ -32,8 +32,8 @@
   --shadow-retro-hover: 1px 1px 0px #000;
 }
 
-/* Modo Claro / Light Theme */
-[data-theme="light"] {
+/* Apariencia Clara */
+[data-appearance="light"] {
   --bg-dark: #eef2f6;
   --bg-card: #ffffff;
   --bg-card-hover: #f8fafc;
@@ -59,7 +59,7 @@
 }
 
 /* Game Boy DMG Classic */
-[data-theme="gameboy"] {
+[data-appearance="gameboy"] {
   --bg-dark: #8b956d;
   --bg-card: #9bbc0f;
   --bg-card-hover: #a4c712;
@@ -86,7 +86,7 @@
 }
 
 /* PICO-8 Fantasy Console */
-[data-theme="pico8"] {
+[data-appearance="pico8"] {
   --bg-dark: #000000;
   --bg-card: #1d2b53;
   --bg-card-hover: #29adff;
@@ -112,7 +112,7 @@
 }
 
 /* Cyberpunk Neon */
-[data-theme="cyberpunk"] {
+[data-appearance="cyberpunk"] {
   --bg-dark: #120726;
   --bg-card: #1e0d3d;
   --bg-card-hover: #2b1357;
@@ -228,19 +228,19 @@ body::before {
   flex-wrap: wrap;
 }
 
-.theme-picker {
+.appearance-picker {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
 
-.theme-picker-label {
+.appearance-picker-label {
   font-family: var(--font-pixel);
   font-size: 0.65rem;
   color: var(--text-muted);
 }
 
-.theme-select {
+.appearance-select {
   padding: 0.45rem 0.65rem;
   font-size: 0.7rem;
   font-family: var(--font-pixel);
@@ -447,6 +447,7 @@ body::before {
 .palette-info {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.6rem;
 }
 
@@ -458,6 +459,11 @@ body::before {
 
 .palette-link:hover {
   text-decoration: underline;
+}
+
+.palette-creator {
+  color: var(--text-muted);
+  font-size: 0.85rem;
 }
 
 /* Las muestras miden 16px y se encogen si no caben (móvil) */

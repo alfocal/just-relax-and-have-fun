@@ -54,6 +54,7 @@ def parse_challenge_md(filepath):
         "palette": {
             "name": "Lospec Random",
             "url": "https://lospec.com/palette-list/random",
+            "creator": None,
             "colors": []
         }
     }
@@ -82,10 +83,15 @@ def parse_challenge_md(filepath):
             continue
 
         key_part, val_part = line_str.split(":", 1)
-        # Solo letras: "- **💡 Tema" -> "tema", "- Autor de la paleta" -> "autordelapaleta"
+        # Solo letras: "- **💡 Tema" -> "tema", "- Creador de la paleta" -> "creadordelapaleta"
         key = re.sub(r"[\W\d_]+", "", key_part.lower())
 
-        if key.startswith("tema"):
+        # "Autor de la paleta" es la forma antigua: los challenge.md pasados no se reescriben
+        if key.startswith(("creadordelapaleta", "autordelapaleta")):
+            val = val_part.replace("*", "").strip()
+            if val:
+                data["palette"]["creator"] = val
+        elif key.startswith("tema"):
             val = val_part.replace("*", "").strip()
             if val:
                 data["theme"] = val

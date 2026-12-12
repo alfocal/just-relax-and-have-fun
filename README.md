@@ -19,7 +19,7 @@
 
 **Just Relax and Have Fun** es un espacio creado para compartir retos semanales de **Pixel Art** entre amigos y conocidos.
 
-El objetivo principal no es competir, sino tener una excusa divertida y sin presión para dibujar, aprender técnicas de pixel art en baja resolución, explorar paletas de color insospechadas y ver la creatividad de cada participante ante un mismo tema.
+El objetivo principal no es competir, sino tener una excusa divertida y sin presión para dibujar, aprender técnicas de pixel art en baja resolución, explorar paletas de color insospechadas y ver la creatividad de cada autor ante un mismo tema.
 
 ---
 
@@ -46,7 +46,7 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
 Participar es tan fácil como enviar una **Pull Request**:
 
 1. **Revisa el reto semanal:** Ve a la carpeta `PixelArt/<año>/w<semana>/` y lee el archivo `challenge.md` (o consulta la [Galería Web](https://alfocal.github.io/just-relax-and-have-fun/)).
-2. **Crea tu dibujo:** Dibuja a **32x32 px** usando únicamente los colores de la paleta indicada. Puedes descargarla desde la galería (**⬇️ .pal**) e importarla en tu editor.
+2. **Crea tu obra:** Dibuja a **32x32 px** usando únicamente los colores de la paleta indicada. Puedes descargarla desde la galería (**⬇️ .pal**) e importarla en tu editor.
 3. **Prepara tu carpeta:**
    ```text
    PixelArt/
@@ -58,14 +58,14 @@ Participar es tan fácil como enviar una **Pull Request**:
                └── mi_dibujo.aseprite  <-- Archivo de trabajo editable (opcional)
    ```
    ¿Más de un diseño esa semana? Ponlos todos en tu carpeta, cada uno con su nombre y su archivo fuente con el mismo nombre (`gato.png` + `gato.aseprite`, `perro.png` + `perro.aseprite`).
-4. **Compruébalo en local (opcional):** Ejecuta `python3 scripts/preview.py` desde la carpeta del repositorio para ver la galería con tu dibujo antes de enviarlo. La terminal te avisa si la revisión de la PR va a encontrar algún problema. Más detalles en la [guía](PixelArt/README.md).
-5. **Envía tu Pull Request:** Abre un PR con el título `W<semana> - <tu_usuario>`. Se comprobará automáticamente que la galería entienda tus archivos. En cuanto se apruebe, tu dibujo aparecerá en la web automáticamente.
+4. **Compruébalo en local (opcional):** Ejecuta `python3 scripts/preview.py` desde la carpeta del repositorio para ver la galería con tu obra antes de enviarlo. La terminal te avisa si la revisión de la PR va a encontrar algún problema. Más detalles en la [guía](PixelArt/README.md).
+5. **Envía tu Pull Request:** Abre un PR con el título `W<semana> - <tu_usuario>`. Se comprobará automáticamente que la galería entienda tus archivos. En cuanto se apruebe, tu obra aparecerá en la web automáticamente.
 
 ---
 
 ## 🌐 Galería Web en GitHub Pages
 
-Disponemos de un visor interactivo publicado con GitHub Pages donde puedes ver todas las obras expuestas por semana, explorar las paletas de Lospec usadas, ver detalles de cada autor e inspeccionar los dibujos ampliados con renderizado *pixel-perfect*:
+Disponemos de un visor interactivo publicado con GitHub Pages donde puedes ver todas las obras expuestas por semana, explorar las paletas de Lospec usadas (con su creador), ver las obras de cada autor, inspeccionarlas ampliadas con renderizado *pixel-perfect* y elegir la apariencia de la página (Oscuro, Claro, Game Boy, Pico-8 o Cyberpunk):
 
 👉 **[Entrar a la Galería de Pixel Art](https://alfocal.github.io/just-relax-and-have-fun/)**
 
@@ -86,7 +86,7 @@ just-relax-and-have-fun/
 │   ├── app.js                 # Lógica interactiva y visor modal
 │   └── data.json              # Índice generado de retos y obras
 ├── scripts/
-│   ├── build_gallery.py       # Generador del índice de obras y validador de participaciones
+│   ├── build_gallery.py       # Generador del índice de obras y validador de las obras
 │   ├── generate_challenge.py  # Generador semanal de challenge.md y palette.pal
 │   ├── words_es.txt           # Lista local de palabras en español de respaldo
 │   └── preview.py             # Previsualización local de la galería, igual que en GitHub Pages
@@ -96,7 +96,7 @@ just-relax-and-have-fun/
 │       └── w42/
 │           ├── challenge.md   # Información del reto (tema y paleta Lospec)
 │           ├── palette.pal    # Paleta descargable, generada desde challenge.md
-│           └── sgarcia/       # Una carpeta por participante (usuario de GitHub)
+│           └── sgarcia/       # Una carpeta por autor (usuario de GitHub)
 │               ├── rest.png
 │               └── rest.aseprite
 ├── .gitignore

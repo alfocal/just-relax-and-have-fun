@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-appearance="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon.png" sizes="512x512" type="image/png">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <!-- PWA: se puede instalar en el móvil o el escritorio. app.js cambia theme-color con el tema elegido -->
+  <!-- PWA: se puede instalar en el móvil o el escritorio. app.js cambia theme-color con la Apariencia elegida -->
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f111a">
   <meta name="apple-mobile-web-app-title" content="Just Relax">
@@ -17,6 +17,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Aplica la Apariencia guardada antes de pintar la página. Migra la clave antigua
+    // («pixelart_theme», de cuando las Apariencias se llamaban «temas») para conservar la elección.
+    (function () {
+      try {
+        var appearance = localStorage.getItem('pixelart_appearance');
+        var legacy = localStorage.getItem('pixelart_theme');
+        if (!appearance && legacy) {
+          appearance = legacy;
+          localStorage.setItem('pixelart_appearance', appearance);
+        }
+        if (legacy !== null) localStorage.removeItem('pixelart_theme');
+        if (appearance) document.documentElement.setAttribute('data-appearance', appearance);
+      } catch (e) {
+        // Sin localStorage (modo privado estricto): se queda la Apariencia por defecto
+      }
+    })();
+  </script>
 </head>
 <body>
   <div class="page-wrapper">
@@ -29,9 +47,9 @@
           <p class="subtitle">Desafíos semanales de Pixel Art.</p>
         </div>
         <div class="header-links">
-          <div class="theme-picker">
-            <label for="theme-select" class="theme-picker-label">🎨 Tema:</label>
-            <select id="theme-select" class="retro-select theme-select" title="Cambiar tema visual de la página">
+          <div class="appearance-picker">
+            <label for="appearance-select" class="appearance-picker-label">🎨 Apariencia:</label>
+            <select id="appearance-select" class="retro-select appearance-select" title="Cambiar la Apariencia de la página">
               <option value="dark">🌙 Oscuro</option>
               <option value="light">☀️ Claro</option>
               <option value="gameboy">📟 Game Boy</option>

@@ -30,31 +30,36 @@ document.addEventListener('DOMContentLoaded', () => {
   const filterWeek = document.getElementById('filter-week');
   const filterAuthor = document.getElementById('filter-author');
   const searchInput = document.getElementById('search-input');
-  const themeSelect = document.getElementById('theme-select');
+  const appearanceSelect = document.getElementById('appearance-select');
 
-  // Inicializar Tema visual
+  // Apariencia: el script del <head> de index.html ya aplicó la guardada (y migró la clave antigua)
+  const APPEARANCE_STORAGE_KEY = 'pixelart_appearance';
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-  function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    // La barra del navegador en el móvil (y la ventana de la PWA) toma el color de fondo del tema
+  function applyAppearance(appearance) {
+    document.documentElement.setAttribute('data-appearance', appearance);
+    // La barra del navegador en el móvil (y la ventana de la PWA) toma el color de fondo de la Apariencia
     if (themeColorMeta) {
       themeColorMeta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg-dark').trim();
     }
   }
 
-  function initTheme() {
-    const savedTheme = localStorage.getItem('pixelart_theme') || 'dark';
-    applyTheme(savedTheme);
-    if (themeSelect) {
-      themeSelect.value = savedTheme;
-      themeSelect.addEventListener('change', (e) => {
-        const newTheme = e.target.value;
-        applyTheme(newTheme);
-        localStorage.setItem('pixelart_theme', newTheme);
+  function initAppearance() {
+    const current = document.documentElement.getAttribute('data-appearance') || 'dark';
+    applyAppearance(current);
+    if (appearanceSelect) {
+      appearanceSelect.value = current;
+      appearanceSelect.addEventListener('change', (e) => {
+        const appearance = e.target.value;
+        applyAppearance(appearance);
+        try {
+          localStorage.setItem(APPEARANCE_STORAGE_KEY, appearance);
+        } catch (err) {
+          // Sin localStorage: la Apariencia dura hasta recargar
+        }
       });
     }
   }
-  initTheme();
+  initAppearance();
 
   // Modal Elements
   const modal = document.getElementById('pixel-modal');
@@ -271,6 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const paletteUrl = challenge.palette?.url || 'https://lospec.com/palette-list/random';
     const colors = challenge.palette?.colors || [];
     const paletteFile = challenge.palette?.file;
+    const paletteCreator = challenge.palette?.creator;
 
     let swatchesHtml = '';
     if (colors.length > 0) {
@@ -292,6 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <a href="${escapeHtml(paletteUrl)}" target="_blank" rel="noopener" class="palette-link">
           ${escapeHtml(paletteName)} ↗
         </a>
+        ${paletteCreator ? `<span class="palette-creator" title="Creador de la Paleta en Lospec">creada por ${escapeHtml(paletteCreator)}</span>` : ''}
         ${paletteFile ? `
           <a href="${escapeHtml(assetUrl(paletteFile.path))}" download="${escapeHtml(paletteFile.filename)}" class="btn-icon" title="Descargar la paleta (${escapeHtml(paletteFile.filename)})">⬇️ .pal</a>
         ` : ''}
@@ -436,7 +443,8 @@ document.addEventListener('DOMContentLoaded', () => {
     modalTitle.innerHTML = breakableName(artwork.name);
     modalAuthorName.textContent = `@${submission.author}`;
     modalTheme.textContent = challenge.theme || 'Libre';
-    modalPalette.textContent = challenge.palette?.name || 'Lospec';
+    const paletteCreator = challenge.palette?.creator;
+    modalPalette.textContent = (challenge.palette?.name || 'Lospec') + (paletteCreator ? `, creada por ${paletteCreator}` : '');
 
     // Acciones del modal: la imagen, su GIF, su timelapse, sus otras versiones (p. ej. 32x32) y sus archivos fuente
     const downloadLink = (file, icon, extraClass) => `

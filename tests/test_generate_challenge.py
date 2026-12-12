@@ -94,10 +94,10 @@ class FetchLospecPaletteTests(unittest.TestCase):
         self.assertEqual(palette.name, "Homey Honey-12")
         self.assertEqual(palette.slug, "homey-honey-12")
         self.assertEqual(palette.url, "https://lospec.com/palette-list/homey-honey-12")
-        self.assertEqual(palette.author, "Qirlfriend")
+        self.assertEqual(palette.creator, "Qirlfriend")
         self.assertEqual(palette.colors, ("#291e1a", "#5a3428", "#a6652b"))
 
-    def test_retries_when_palette_was_already_used_or_invalid_and_handles_missing_author(self):
+    def test_retries_when_palette_was_already_used_or_invalid_and_handles_missing_creator(self):
         http_get = _make_http_stub(
             random_slugs=["used-one", "broken-one", "fresh-one"],
             redirect_prefix="https://lospec.com/palette-list/",
@@ -114,7 +114,7 @@ class FetchLospecPaletteTests(unittest.TestCase):
         )
 
         self.assertEqual(palette.slug, "fresh-one")
-        self.assertEqual(palette.author, "")
+        self.assertEqual(palette.creator, "")
         self.assertEqual(palette.colors, ("#aabbcc", "#010203"))
 
     def test_accepts_explicit_slug_or_url_and_fails_clearly_when_attempts_exhausted(self):
@@ -184,6 +184,9 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             self.assertEqual(parsed["palette"]["name"], "Ink and Cream")
             self.assertEqual(parsed["palette"]["url"], "https://lospec.com/palette-list/ink-and-cream")
             self.assertEqual(parsed["palette"]["colors"], ["#021a21", "#e8dcd7"])
+            md_text = expected_md.read_text(encoding="utf-8")
+            self.assertIn("  - Creador de la paleta: LNS\n", md_text)
+            self.assertNotIn("Autor de la paleta", md_text)
 
             # palette.pal debe tener formato JASC-PAL con CRLF exacto
             raw_pal = expected_pal.read_bytes()
@@ -246,7 +249,7 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             self.assertEqual(result.palette.slug, "nueva")
             md_text = result.challenge_path.read_text(encoding="utf-8")
             self.assertIn("(1 color)", md_text)
-            self.assertNotIn("Autor de la paleta:", md_text)
+            self.assertNotIn("Creador de la paleta:", md_text)
 
     def test_respects_manual_overrides_and_dry_run_without_writing_files(self):
         with tempfile.TemporaryDirectory() as tmp:

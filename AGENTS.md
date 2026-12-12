@@ -4,11 +4,18 @@ Retos semanales de pixel art entre amigos (32×32 px, tema aleatorio, paleta de 
 
 Todo el contenido visible (README, reglas, textos de la web, mensajes del script, comentarios) está en **español**. Mantenlo así.
 
+## Vocabulario
+
+[`GLOSSARY.md`](GLOSSARY.md) fija los términos del proyecto (**Reto**, **Tema**, **Paleta**, **Creador de la Paleta**, **Obra**, **Timelapse**, **Autor**, **Banco de retos**, **Propuesta**, **Aviso semanal**, **Apariencia**). Úsalos en el código, la web, la documentación y los mensajes, y evita los sinónimos que desaconseja. En especial:
+
+- **Apariencia** es el estilo visual de la galería (Oscuro, Claro, Game Boy...); **Tema** es solo la palabra del **Reto**. No llames «tema» a una **Apariencia** (ni `theme` en el código, salvo el estándar `<meta name="theme-color">`).
+- **Creador de la Paleta** es quien la publicó en Lospec; **Autor** es solo quien envía **Obras**.
+
 ## Cómo funciona
 
 ```
 PixelArt/<año>/w<semana>/challenge.md            → metadatos del reto
-PixelArt/<año>/w<semana>/<usuario>/*.png|.aseprite → participaciones
+PixelArt/<año>/w<semana>/<usuario>/*.png|.aseprite → obras de cada autor
         │
         ▼  scripts/build_gallery.py
 docs/data.json (generado, en .gitignore: no se commitea)
@@ -29,7 +36,7 @@ Cada lunes a las 07:13 UTC, `.github/workflows/weekly-challenge.yml` ejecuta `sc
 python3 scripts/build_gallery.py            # genera docs/data.json y lista avisos/errores
 python3 scripts/build_gallery.py --strict   # igual, pero sale con código 1 si hay errores (lo que corre en las PR)
 python3 scripts/generate_challenge.py --dry-run  # prueba la generación semanal sin escribir archivos
-python3 -m unittest discover -s tests       # pruebas unitarias de generate_challenge.py
+python3 -m unittest discover -s tests       # pruebas de generate_challenge.py y build_gallery.py
 
 # Previsualizar en http://localhost:8000/ (si el puerto está ocupado, usa el siguiente libre)
 python3 scripts/preview.py                   # abre el navegador; --sin-navegador para no abrirlo
@@ -43,7 +50,7 @@ Para validar cambios, ejecuta `python3 -m unittest discover -s tests`, `python3 
 ## Convenciones
 
 - Python solo con librería estándar; JS/CSS sin dependencias ni bundler. No añadas dependencias sin motivo.
-- Temas visuales de la web: variables CSS bajo `[data-theme="..."]` en `docs/style.css` + `<option>` en `docs/index.html`. `app.js` copia el `--bg-dark` del tema en `<meta name="theme-color">` (barra del navegador en el móvil y ventana de la PWA).
+- Apariencias de la web: variables CSS bajo `[data-appearance="..."]` en `docs/style.css` + `<option>` en el selector `#appearance-select` de `docs/index.html`. Un script en el `<head>` de `index.html` aplica la guardada en `localStorage` (`pixelart_appearance`) antes de pintar y migra la clave antigua `pixelart_theme`. `app.js` copia el `--bg-dark` de la Apariencia en `<meta name="theme-color">` (barra del navegador en el móvil y ventana de la PWA).
 - Favicon e iconos de la PWA (`docs/manifest.webmanifest`): todos salen del mismo pixel art de 32×32 (`favicon.svg`), escalado a múltiplos enteros sin suavizado: `favicon.png` ×16 (512 px), `icon-192.png` ×6. `apple-touch-icon.png` (180 px) e `icon-maskable.png` (512 px) llevan fondo opaco `#181b2a` (iOS pinta de negro lo transparente); en la maskable el dibujo cabe en el círculo central del 80 %. Las rutas son relativas porque la web vive en `/just-relax-and-have-fun/`.
 
 ## Commits y Pull Requests
@@ -53,10 +60,10 @@ Para validar cambios, ejecuta `python3 -m unittest discover -s tests`, `python3 
 
 ## Supuestos del script (tenlos en cuenta al tocar contenido o código)
 
-- `challenge.md` se parsea línea a línea: el primer `#` es el título; las líneas cuya clave (lo que va antes de `:`, solo letras) **empieza** por `tema`, `fecha` o `paleta` rellenan esos campos (la paleta toma el primer enlace markdown; `Autor de la paleta` no cuenta). Los colores son los `` `#rgb` ``/`` `#rrggbb` `` escritos **entre comillas invertidas**. Si cambias la plantilla de `PixelArt/README.md`, comprueba que el parser la sigue entendiendo.
+- `challenge.md` se parsea línea a línea: el primer `#` es el título; las líneas cuya clave (lo que va antes de `:`, solo letras) **empieza** por `tema`, `fecha` o `paleta` rellenan esos campos (la paleta toma el primer enlace markdown). `Creador de la paleta` (o `Autor de la paleta`, la forma antigua que conservan los `challenge.md` pasados, que no se reescriben) es el **Creador de la Paleta**: en `data.json`, `palette.creator` (`null` si no consta), y la galería lo muestra junto a la **Paleta**. Los colores son los `` `#rgb` ``/`` `#rrggbb` `` escritos **entre comillas invertidas**. Si cambias la plantilla de `PixelArt/README.md`, comprueba que el parser la sigue entendiendo.
 - Paleta descargable: `sync_palette_file()` crea o actualiza `PixelArt/<año>/w<semana>/palette.pal` (JASC-PAL con CRLF, igual que el `.pal` de Lospec) a partir de los colores de `challenge.md`, así que no se edita a mano. Está en el repositorio: al llegar a `main` un `challenge.md` nuevo o cambiado, `.github/workflows/commit-palettes.yml` ejecuta el script y commitea el `.pal` como `github-actions[bot]` (ese commit no vuelve a lanzar workflows, y no hace falta: el despliegue ya lo genera por su cuenta). Si falta o no coincide, el script lo reescribe y da un aviso, no un error. En `data.json` es `palette.file` (`path` y `filename`, el nombre con el que se descarga: `resurrect-64.pal`); sin colores, `null` y la web no muestra el botón `⬇️ .pal`.
-- Cada subcarpeta de la semana es un autor (nombre de usuario de GitHub). Solo se leen los archivos directamente dentro (las subcarpetas dan error). Se ignoran las carpetas duplicadas por el explorador (`alfocal copia`, `alfocal copy 2`).
-- Un autor puede subir varios diseños. Los archivos se agrupan por nombre sin extensión ni sufijo de tamaño (`_32x32`, `_8x`, `@8x`, `_x8`, `_large`, `_grande`, `_big`, `_small`, `_original`): cada grupo es una obra en `data.json` (`artworks[]` con `image` = la versión estática más grande, o el GIF si no hay otra; `animation` = el GIF animado más grande si hay también estática, si no `null`; `timelapse`; `variants` y `sources`). Las imágenes con `timelapse` (o `time-lapse`) en el nombre (`gato_timelapse.gif`) son el timelapse del proceso: no compiten por `image`/`animation` y, como los archivos fuente, van con la imagen del mismo nombre; si el autor solo tiene un diseño, van con ese aunque el nombre no coincida (si hay varios timelapses, el más grande y el resto a `variants`).
+- Cada subcarpeta de la semana es un **Autor** (nombre de usuario de GitHub). Solo se leen los archivos directamente dentro (las subcarpetas dan error). Se ignoran las carpetas duplicadas por el explorador (`alfocal copia`, `alfocal copy 2`).
+- Un **Autor** puede subir varias **Obras**. Los archivos se agrupan por nombre sin extensión ni sufijo de tamaño (`_32x32`, `_8x`, `@8x`, `_x8`, `_large`, `_grande`, `_big`, `_small`, `_original`): cada grupo es una **Obra** en `data.json` (`artworks[]` con `image` = la versión estática más grande, o el GIF si no hay otra; `animation` = el GIF animado más grande si hay también estática, si no `null`; `timelapse`; `variants` y `sources`). Las imágenes con `timelapse` (o `time-lapse`) en el nombre (`gato_timelapse.gif`) son el timelapse del proceso: no compiten por `image`/`animation` y, como los archivos fuente, van con la imagen del mismo nombre; si el autor solo tiene un diseño, van con ese aunque el nombre no coincida (si hay varios timelapses, el más grande y el resto a `variants`).
 - Orden: `git_arrivals()` saca del historial de git cuándo llegó cada archivo (fecha del commit que lo añadió, siguiendo renombrados). Cada obra lleva `arrivedAt` (su archivo más antiguo; la más antigua de cada autor, el primer archivo que hubo en su carpeta, aunque luego se borrara) y `docs/app.js` las ordena una a una por esa fecha, aunque sean del mismo autor. Lo que aún no está commiteado llega "ahora", así que va al final; a igualdad de fecha o sin historial, por nombre de autor y de archivo. Por eso `deploy-pages.yml` hace el checkout con `fetch-depth: 0`: en un clon superficial todo parece llegar a la vez.
 - Errores de validación (solo lo que impide que la galería muestre algo): archivo fuente o timelapse sin imagen, subcarpetas, carpeta de autor sin imágenes. El tamaño y las proporciones de las imágenes **no** se validan a propósito: las normas son flexibles y se suelen subir escaladas (6x, 8x...).
 - GIF animados: `gif_frame_count()` recorre los bloques del GIF (sin dependencias) y, si hay más de un fotograma, la imagen lleva `"animated": true`. La web nunca arranca animada: muestra la estática (si solo hay GIF, su primer fotograma dibujado en un canvas, `firstFrameUrl()`) y los botones `▶ GIF` / `▶ TIMELAPSE` de la tarjeta, o `Ver:` en el visor, cambian de vista (`'still'`, `'animation'`, `'timelapse'`; ver `viewFile()` y `MOVING_VIEWS`); el visor se abre como estuviera la tarjeta. En las tarjetas, las imágenes pequeñas (PNG o GIF) se amplían a un múltiplo entero de su tamaño hasta unos 192 px (`CARD_IMAGE_SIZE` en `docs/app.js`), calculado con la versión más pequeña para que todas las vistas se vean igual de grandes.
