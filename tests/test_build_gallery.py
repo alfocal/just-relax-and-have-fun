@@ -84,5 +84,60 @@ class PaletteCreatorTests(unittest.TestCase):
         self.assertIsNone(palette["creator"])
 
 
+class ProposalMentionTests(unittest.TestCase):
+    """Cuando el Tema o la Paleta salen del Banco de retos, data.json dice quién hizo la Propuesta."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.gallery = GalleryBuild(Path(self._tmp.name))
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def only_challenge(self) -> dict:
+        data = self.gallery.run()
+        self.assertEqual(len(data["challenges"]), 1)
+        return data["challenges"][0]
+
+    def test_data_json_names_who_proposed_the_theme_and_the_palette(self):
+        self.gallery.add_challenge("2026", "w51", (
+            "# 🏆 Reto Pixel Art - Semana 51 (2026)\n"
+            "\n"
+            "- **💡 Tema:** **Brújula**\n"
+            "  - Propuesto por @ana\n"
+            "- **📏 Tamaño:** 32 × 32 píxeles\n"
+            "- **🎨 Paleta:** [Homey Honey-12](https://lospec.com/palette-list/homey-honey-12) (2 colores)\n"
+            "  - Propuesta por @bea-2\n"
+            "  - Creador de la paleta: Qirlfriend\n"
+            "  - Colores (HEX): `#291e1a`, `#5a3428`\n"
+        ))
+
+        challenge = self.only_challenge()
+
+        self.assertEqual(challenge["theme"], "Brújula")
+        self.assertEqual(challenge["proposedBy"], {"theme": "ana", "palette": "bea-2"})
+        self.assertEqual(challenge["palette"]["creator"], "Qirlfriend")
+
+    def test_challenges_drawn_at_random_name_nobody(self):
+        self.gallery.add_challenge("2026", "w50", challenge_md("  - Creador de la paleta: Qirlfriend\n"))
+
+        challenge = self.only_challenge()
+
+        self.assertEqual(challenge["proposedBy"], {"theme": None, "palette": None})
+
+    def test_a_malformed_bank_fails_strict_validation(self):
+        (self.gallery.root / "banco").mkdir()
+        (self.gallery.root / "banco" / "retos.json").write_text(
+            '{"temas": [{"tema": "Brújula"}], "paletas": []}', encoding="utf-8"
+        )
+        self.gallery.add_challenge("2026", "w50", challenge_md(""))
+
+        with self.assertRaises(AssertionError) as failure:
+            self.gallery.run()
+
+        self.assertIn("banco/retos.json", str(failure.exception))
+        self.assertIn("propuesto_por", str(failure.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

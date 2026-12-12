@@ -29,9 +29,9 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
 
 ```
        ┌────────────────────────────────────────────────────────┐
-       │   🎲 TEMA:       1 palabra elegida al azar             │
+       │   🎲 TEMA:       del Banco de retos o al azar          │
        │   📏 TAMAÑO:     32 × 32 píxeles                       │
-       │   🎨 PALETA:     1 paleta aleatoria de Lospec          │
+       │   🎨 PALETA:     del Banco de retos o al azar (Lospec) │
        │   📅 FRECUENCIA: Reto semanal                          │
        └────────────────────────────────────────────────────────┘
 ```
@@ -94,6 +94,8 @@ just-relax-and-have-fun/
 │   ├── weekly_release.py      # Título, notas y .pal de la Release de cada semana
 │   ├── words_es.txt           # Lista local de palabras en español de respaldo
 │   └── preview.py             # Previsualización local de la galería, igual que en GitHub Pages
+├── banco/
+│   └── retos.json             # Banco de retos: Temas y Paletas propuestos (empieza vacío)
 ├── PixelArt/
 │   ├── README.md              # Reglas oficiales y guía paso a paso
 │   └── 2026/

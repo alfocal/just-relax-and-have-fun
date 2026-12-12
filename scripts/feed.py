@@ -43,13 +43,19 @@ def entry_title(challenge):
 
 def entry_summary(challenge):
     palette = challenge["palette"]
-    parts = [f"Tema: {challenge['theme']}"]
+    proposed_by = challenge.get("proposedBy") or {}
+    tema = f"Tema: {challenge['theme']}"
+    if proposed_by.get("theme"):
+        tema += f", propuesto por @{proposed_by['theme']}"
+    parts = [tema]
     colors = len(palette["colors"])
     paleta = f"Paleta: {palette['name']}"
     if colors:
         paleta += f" ({colors} colores)"
     if palette.get("creator"):
         paleta += f", de {palette['creator']}"
+    if proposed_by.get("palette"):
+        paleta += f", propuesta por @{proposed_by['palette']}"
     parts.append(paleta)
     if challenge.get("dates"):
         parts.append(f"Fechas: {challenge['dates']}")
@@ -59,7 +65,7 @@ def entry_summary(challenge):
 def render_feed(challenges, *, now):
     """Feed Atom con los últimos `FEED_LIMIT` Retos de `challenges`, que llegan de más nuevo a más antiguo.
 
-    Cada Reto lleva `year`, `weekNumber`, `theme`, `dates`, `palette` y `arrivedAt`
+    Cada Reto lleva `year`, `weekNumber`, `theme`, `dates`, `palette`, `proposedBy` y `arrivedAt`
     (segundos de la llegada en Git de su `challenge.md`, o `None`).
     """
     challenges = challenges[:FEED_LIMIT]
