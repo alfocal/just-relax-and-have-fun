@@ -12,9 +12,7 @@ on:
   issues:
     types: [labeled]
 
-permissions:
-  contents: write
-  issues: write
+permissions: {}
 
 # Una sola ejecución a la vez por issue (poner la etiqueta dos veces no la procesa dos veces).
 # Las de issues distintas pueden coincidir: si otra sube algo a main antes, el push falla y
@@ -25,10 +23,16 @@ concurrency:
 
 jobs:
   accept:
+    # Solo issues de Propuesta: con la etiqueta del formulario o, si aún no existe en el
+    # repositorio (GitHub no la crea), con sus campos.
     if: >-
       github.event.label.name == 'aceptada' &&
-      contains(github.event.issue.labels.*.name, 'banco')
+      (contains(github.event.issue.labels.*.name, 'banco') ||
+       (contains(github.event.issue.body, '### Tipo') && contains(github.event.issue.body, '### Propuesta')))
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

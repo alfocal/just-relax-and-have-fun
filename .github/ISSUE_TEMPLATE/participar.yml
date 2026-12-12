@@ -1,0 +1,60 @@
+# Participación por issue: el workflow participation-issue.yml lee este formulario con
+# scripts/participation_issue.py, que busca cada campo por su `label` (no los cambies sin
+# cambiar también FIELD_* en el script). La hoja de participación de la galería rellena
+# `semana` y `carpeta` por URL (?semana=2026/w50&carpeta=alfocal), por eso los `id`.
+name: Participar con una Obra
+description: Envía tu Obra del Reto con los archivos adjuntos (cómodo desde el móvil o el iPad). Solo para colaboradores.
+title: "Participación: "
+labels: [participacion]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Una **Obra** por issue. Al enviarla, un bot la coloca en tu carpeta de la semana, la revisa y la publica en la galería; si algo falla, te lo explica aquí y basta con editar la issue para volver a intentarlo.
+
+        ¿Dudas? Lee la [guía para participar](https://github.com/alfocal/just-relax-and-have-fun/blob/main/PixelArt/README.md#-cómo-participar-y-subir-tu-obra).
+  - type: input
+    id: semana
+    attributes:
+      label: Semana
+      description: Semana del Reto, como `2026/w50`. Déjala vacía para la semana actual (en España); escríbela si entregas tarde.
+      placeholder: "2026/w50"
+    validations:
+      required: false
+  - type: input
+    id: carpeta
+    attributes:
+      label: Carpeta
+      description: Tu carpeta de Autor. Déjala vacía para usar tu usuario de GitHub (en minúsculas).
+      placeholder: tu-carpeta
+    validations:
+      required: false
+  - type: input
+    id: nombre
+    attributes:
+      label: Nombre de la Obra
+      description: Así se llamarán tus archivos y así aparecerá en la galería (por ejemplo, `gato`).
+      placeholder: gato
+    validations:
+      required: true
+  - type: textarea
+    id: imagen
+    attributes:
+      label: Imagen
+      description: Arrastra aquí tu imagen (PNG reescalado con *Nearest Neighbor*). Si también tienes la versión animada, añade su GIF.
+    validations:
+      required: true
+  - type: textarea
+    id: timelapse
+    attributes:
+      label: Timelapse
+      description: Opcional. Arrastra aquí el GIF con el Timelapse del proceso.
+    validations:
+      required: false
+  - type: textarea
+    id: fuente
+    attributes:
+      label: Archivo fuente (.zip)
+      description: Opcional. GitHub no admite `.aseprite` como adjunto, así que comprime tu archivo fuente en un `.zip` (con un único archivo dentro) y arrástralo aquí.
+    validations:
+      required: false
