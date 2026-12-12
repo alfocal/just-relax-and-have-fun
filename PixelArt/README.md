@@ -130,7 +130,7 @@ Se abre la galería en tu navegador (`http://localhost:8000/`), igual que la web
 ¿Quieres verlo en el móvil? Usa `python3 scripts/preview.py --movil` y abre en el móvil la dirección que aparece (tienen que estar en la misma wifi).
 
 ### 5. Envía tu obra
-Hay dos vías. En las dos se revisa automáticamente que la galería entienda tus archivos (por ejemplo, que cada archivo fuente tenga su imagen).
+Hay tres vías. En todas se revisa automáticamente que la galería entienda tus archivos (por ejemplo, que cada archivo fuente tenga su imagen).
 
 **A. Desde la galería, con la página de subida de GitHub (sin Git)**
 1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), pulsa **✏️ Participa** en la semana del reto.
@@ -141,7 +141,21 @@ Hay dos vías. En las dos se revisa automáticamente que la galería entienda tu
 
 Cada subida a `main` pasa la misma revisión que las Pull Requests. Si algo falla, el dueño del repositorio se entera y te ayudará a arreglarlo.
 
-**B. Con una Pull Request**
+**B. Por issue, con los archivos adjuntos (cómodo desde el móvil o el iPad)**
+
+Solo para colaboradores del repositorio. Una obra por issue: si tienes dos, abre dos.
+
+1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), pulsa **✏️ Participa** en la semana del reto, escribe tu carpeta y pulsa **📱 Participar por issue**. Se abre el formulario [*Participar con una Obra*](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=participar.yml) con la semana y tu carpeta ya rellenas.
+   - Si lo abres desde GitHub, la **semana** vacía es la actual (en España) y la **carpeta** vacía es tu usuario de GitHub en minúsculas. Para entregar tarde, escribe la semana del reto (`2026/w42`).
+2. Escribe el **nombre de tu obra** (por ejemplo, `gato`): así se llamarán tus archivos, aunque los adjuntos lleguen con otro nombre.
+3. Adjunta la **imagen** arrastrándola al campo (o con el botón de adjuntar en el móvil). Si también tienes la versión animada, añade su GIF en el mismo campo.
+4. Opcional: adjunta el **timelapse** (GIF) y tu **archivo fuente** comprimido en un `.zip` con un único archivo dentro (GitHub no admite `.aseprite` como adjunto; el bot lo descomprime).
+5. Envía la issue. Un bot coloca los archivos en tu carpeta (`gato.png`, `gato-timelapse.gif`, `gato.aseprite`), los revisa y los sube a `main`. Cuando termina, cierra la issue con el enlace a la semana en la galería, donde tu obra aparece en unos minutos.
+6. Si algo falla (una semana sin reto, un adjunto que no es una imagen, ya tienes una obra con ese nombre...), el bot te explica en la issue qué pasa y la deja abierta. Edita la issue para corregirlo y lo vuelve a intentar.
+
+Si no eres colaborador, el bot te explicará que pidas acceso o abras una Pull Request, y cerrará la issue.
+
+**C. Con una Pull Request**
 1. Crea una nueva rama en git (ej. `git checkout -b w42-tu-usuario`).
 2. Añade tu carpeta con tus archivos.
 3. Haz push a tu fork o al repositorio.
