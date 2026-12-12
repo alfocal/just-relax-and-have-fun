@@ -26,6 +26,8 @@ GitHub Pages (.github/workflows/deploy-pages.yml en cada push a main)
 
 El despliegue copia `docs/*` y `PixelArt/` a `_site/`, así que en producción las rutas de imagen (`PixelArt/...`) son relativas a la raíz del sitio. Las imágenes no se duplican.
 
+Cada semana tiene su dirección en la galería, la ruta hash `#/<año>/w<semana>` (p. ej. `#/2026/w50`): abre la galería filtrada en ese Reto. Es la URL pública de un Reto, a la que apuntan la Release, el feed y los bots. `docs/app.js` mantiene sincronizados el filtro de semanas y la dirección (`applyWeekRoute()`, `urlForWeek()`): elegir una semana añade una entrada al historial (atrás y adelante las recorren), «Todas las semanas» deja la dirección sin ruta, y una ruta mal formada o a una semana que no existe muestra todas las semanas y se quita de la dirección. Las direcciones son relativas a la página, así que funcionan en `preview.py` y bajo `/just-relax-and-have-fun/`. En Python, la URL de la galería, la del repositorio y el enlace a una semana (`week_url(año, semana)`) salen solo de `scripts/public_urls.py`: no repitas esas cadenas en otros scripts.
+
 Cada Pull Request ejecuta `.github/workflows/validate-submissions.yml`, que lanza el script con `--strict` y falla si hay errores (en GitHub Actions los problemas salen como anotaciones en los archivos).
 
 Cada lunes a las 07:13 UTC, `.github/workflows/weekly-challenge.yml` ejecuta `scripts/generate_challenge.py` para crear `PixelArt/<año>/w<semana>/challenge.md` (dos dígitos, `w01`..`w53`) y su `palette.pal` (palabra aleatoria en español desde la API pública con respaldo en `scripts/words_es.txt`, más paleta aleatoria de Lospec evitando repetir las usadas), valida con `build_gallery.py --strict`, sube el commit a `main` como `github-actions[bot]` y llama a `.github/workflows/deploy-pages.yml` mediante `workflow_call` con el SHA recién subido (un push con `GITHUB_TOKEN` no dispara `on: push`). Si la semana ya existe, sale sin modificar nada. También admite `workflow_dispatch` con fecha, tema o paleta opcionales.
@@ -36,7 +38,7 @@ Cada lunes a las 07:13 UTC, `.github/workflows/weekly-challenge.yml` ejecuta `sc
 python3 scripts/build_gallery.py            # genera docs/data.json y lista avisos/errores
 python3 scripts/build_gallery.py --strict   # igual, pero sale con código 1 si hay errores (lo que corre en las PR)
 python3 scripts/generate_challenge.py --dry-run  # prueba la generación semanal sin escribir archivos
-python3 -m unittest discover -s tests       # pruebas de generate_challenge.py y build_gallery.py
+python3 -m unittest discover -s tests       # pruebas de generate_challenge.py, build_gallery.py y public_urls.py
 
 # Previsualizar en http://localhost:8000/ (si el puerto está ocupado, usa el siguiente libre)
 python3 scripts/preview.py                   # abre el navegador; --sin-navegador para no abrirlo
