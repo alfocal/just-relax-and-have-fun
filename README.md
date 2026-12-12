@@ -58,11 +58,12 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
    ```
    ¿Más de un diseño esa semana? Ponlos todos en tu carpeta, cada uno con su nombre y su archivo fuente con el mismo nombre (`gato.png` + `gato.aseprite`, `perro.png` + `perro.aseprite`).
 
-   Hay dos formas de subirlos:
+   Hay tres formas de subirlos:
    - **Desde la galería (sin Git):** pulsa **✏️ Participa** en la semana del reto, escribe tu carpeta (la galería la recuerda en tu navegador) y pulsa **Subir archivos en GitHub**. Se abre la página de subida de GitHub ya en tu carpeta, aunque aún no exista: arrastra la imagen, el `.aseprite` y el timelapse, y confirma el commit en `main`. Si no eres colaborador del repositorio, GitHub te ofrecerá proponer el cambio en una Pull Request.
+   - **Por issue (cómodo desde el móvil o el iPad):** en la misma hoja de **✏️ Participa**, pulsa **Participar por issue**. Se abre un formulario con la semana y tu carpeta ya rellenas: ponle nombre a tu obra, adjunta la imagen y, si quieres, el timelapse y tu `.aseprite` comprimido en un `.zip` (GitHub no admite `.aseprite` como adjunto). Un bot la coloca en tu carpeta, la revisa, la publica y cierra la issue con el enlace a la semana; si algo falla, te lo explica en la issue y basta con editarla para reintentarlo. Una obra por issue, y solo para colaboradores del repositorio.
    - **Con una Pull Request:** crea la carpeta en tu copia del repositorio y abre un PR con el título `W<semana> - <tu_usuario>`. Antes puedes ejecutar `python3 scripts/preview.py` para ver la galería con tu obra (más detalles en la [guía](PixelArt/README.md)).
 
-   En los dos casos se comprueba automáticamente que la galería entienda tus archivos, y tu obra aparece en la web en cuanto llega a `main`.
+   En todos los casos se comprueba automáticamente que la galería entienda tus archivos, y tu obra aparece en la web en cuanto llega a `main`.
 
 ---
 
@@ -78,8 +79,12 @@ Disponemos de un visor interactivo publicado con GitHub Pages donde puedes ver t
 
 ```text
 just-relax-and-have-fun/
+├── .github/
+│   └── ISSUE_TEMPLATE/
+│       └── participar.yml         # Formulario para participar por issue
 ├── .github/workflows/
 │   ├── deploy-pages.yml           # Despliegue a GitHub Pages
+│   ├── participation-issue.yml    # Publica la obra de una issue de participación
 │   ├── validate-submissions.yml   # Revisión automática de cada Pull Request y de cada push a main
 │   ├── commit-palettes.yml        # Guarda el palette.pal de retos editados a mano
 │   └── weekly-challenge.yml       # Publica el reto nuevo cada lunes y actualiza la web
@@ -91,6 +96,7 @@ just-relax-and-have-fun/
 ├── scripts/
 │   ├── build_gallery.py       # Generador del índice de obras y validador de las obras
 │   ├── generate_challenge.py  # Generador semanal de challenge.md y palette.pal
+│   ├── participation_issue.py # Coloca y revisa la obra de una issue de participación
 │   ├── words_es.txt           # Lista local de palabras en español de respaldo
 │   └── preview.py             # Previsualización local de la galería, igual que en GitHub Pages
 ├── PixelArt/

@@ -1,0 +1,141 @@
+name: Publicar participación por issue
+
+# Al abrir o editar una issue del formulario de participación (.github/ISSUE_TEMPLATE/participar.yml),
+# scripts/participation_issue.py descarga los adjuntos, coloca la Obra en la carpeta del Autor y la
+# valida con build_gallery.py --strict. Si todo va bien, commit directo a main como github-actions[bot],
+# cierre de la issue con el enlace a la semana y despliegue de la galería. Si falla, comenta qué
+# pasa y la issue sigue abierta: editarla vuelve a lanzar este workflow.
+on:
+  issues:
+    types: [opened, edited]
+
+permissions: {}
+
+# Una ejecución por issue cada vez; si el Autor la edita varias veces seguidas, cuenta la última.
+# Las de issues distintas pueden coincidir: el push se reintenta con rebase.
+concurrency:
+  group: participation-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Solo issues abiertas del formulario: con su etiqueta o, si la etiqueta aún no existe en el
+    # repositorio (GitHub no la crea), con sus campos. Editar una issue ya cerrada no hace nada.
+    if: >-
+      github.event.issue.state == 'open' &&
+      (contains(github.event.issue.labels.*.name, 'participacion') ||
+       (contains(github.event.issue.body, '### Nombre de la Obra') && contains(github.event.issue.body, '### Imagen')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - name: Comprobar que la issue sigue abierta
+        id: open
+        # Una edición en cola puede llegar cuando otra ejecución ya ha publicado la Obra y cerrado la issue
+        run: |
+          state=$(gh issue view "$ISSUE" --json state --jq .state)
+          echo "Estado de la issue: $state"
+          if [ "$state" = "OPEN" ]; then
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repositorio
+        if: steps.open.outputs.open == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Python
+        if: steps.open.outputs.open == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      # El texto de la issue lo escribe cualquiera: va por variable de entorno y archivo, nunca dentro del script
+      - name: Colocar y validar la Obra
+        id: obra
+        if: steps.open.outputs.open == 'true'
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ASSOCIATION: ${{ github.event.issue.author_association }}
+          LOGIN: ${{ github.event.issue.user.login }}
+        run: |
+          printf '%s' "$ISSUE_BODY" > "$RUNNER_TEMP/issue.md"
+          python3 scripts/participation_issue.py \
+            --body-file "$RUNNER_TEMP/issue.md" --association "$ASSOCIATION" --login "$LOGIN"
+
+      - name: Rechazar la issue de quien no es colaborador
+        if: steps.obra.outputs.estado == 'rejected'
+        env:
+          MENSAJE: ${{ steps.obra.outputs.mensaje }}
+        run: |
+          gh issue comment "$ISSUE" --body "$MENSAJE"
+          gh issue close "$ISSUE" --reason "not planned"
+
+      - name: Explicar qué hay que corregir
+        if: steps.obra.outputs.estado == 'needs_fix'
+        env:
+          MENSAJE: ${{ steps.obra.outputs.mensaje }}
+        run: |
+          gh issue comment "$ISSUE" --body "$MENSAJE"
+
+      # La Obra ya ha pasado build_gallery.py --strict en el paso anterior: solo llega aquí si es válida
+      - name: Guardar y subir la Obra a main
+        id: commit
+        if: steps.obra.outputs.estado == 'published'
+        env:
+          ARCHIVOS: ${{ steps.obra.outputs.archivos }}
+          COMMIT: ${{ steps.obra.outputs.commit }}
+        run: |
+          mapfile -t files <<< "$ARCHIVOS"
+          git add -- "${files[@]}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "$COMMIT (#$ISSUE)"
+          for intento in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              break
+            fi
+            if [ "$intento" = 3 ]; then
+              echo "::error::No se pudo subir la Obra a main."
+              exit 1
+            fi
+            sleep $((intento * 5))
+          done
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Cerrar la issue con el enlace a la semana
+        if: steps.obra.outputs.estado == 'published'
+        env:
+          MENSAJE: ${{ steps.obra.outputs.mensaje }}
+        run: |
+          gh issue comment "$ISSUE" --body "$MENSAJE"
+          gh issue close "$ISSUE" --reason completed
+
+      - name: Avisar en la issue si algo ha fallado
+        if: failure()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$ISSUE" --body "Algo ha fallado al procesar tu participación. Si tu Obra no aparece en la galería, edita la issue para volver a intentarlo; si sigue fallando, avisa al dueño del repositorio. Detalles: $RUN_URL"
+
+  # Un push hecho con GITHUB_TOKEN no dispara on: push en deploy-pages.yml,
+  # así que invocamos directamente el despliegue con el SHA recién subido.
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.sha != ''
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      ref: ${{ needs.publish.outputs.sha }}

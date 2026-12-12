@@ -93,6 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const participationFolder = document.getElementById('participation-folder');
   const participationStatus = document.getElementById('participation-status');
   const participationUpload = document.getElementById('participation-upload');
+  const participationIssue = document.getElementById('participation-issue');
   const participationClose = document.getElementById('participation-close');
   let participationChallenge = null;
   let participationTrigger = null;
@@ -501,9 +502,10 @@ document.addEventListener('DOMContentLoaded', () => {
     return card;
   }
 
-  // Hoja de participación: pide la carpeta del Autor, la recuerda y lleva a la página
-  // de subida de GitHub en main, ya en la carpeta de la semana más la del Autor
-  // (GitHub admite así una carpeta que aún no existe)
+  // Hoja de participación: pide la carpeta del Autor, la recuerda y ofrece dos vías:
+  // la página de subida de GitHub en main, ya en la carpeta de la semana más la del Autor
+  // (GitHub admite así una carpeta que aún no existe), o el formulario de issue
+  // participar.yml con la semana y la carpeta rellenadas por URL (un bot publica la Obra)
   function cleanFolder(value) {
     const folder = String(value || '').trim().replace(/^@+/, '');
     if (!folder) return { ok: true, folder: '' };
@@ -532,9 +534,17 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${REPO_URL}/upload/main/${path.map(part => encodeURIComponent(String(part))).join('/')}`;
   }
 
+  // Los parámetros son los `id` de los campos del formulario; sin carpeta, el bot usa el usuario de GitHub
+  function issueUrl(challenge, folder) {
+    const params = new URLSearchParams({ template: 'participar.yml', semana: `${challenge.year}/${challenge.week}` });
+    if (folder) params.set('carpeta', folder);
+    return `${REPO_URL}/issues/new?${params}`;
+  }
+
   function updateParticipation() {
     const check = cleanFolder(participationFolder.value);
     participationUpload.href = uploadUrl(participationChallenge, check.folder);
+    participationIssue.href = issueUrl(participationChallenge, check.folder);
     participationFolder.setAttribute('aria-invalid', check.ok ? 'false' : 'true');
     participationStatus.classList.toggle('error', !check.ok);
     participationStatus.textContent = check.ok
@@ -574,7 +584,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (participationTrigger && participationTrigger.isConnected) participationTrigger.focus();
       participationTrigger = null;
     });
-    participationUpload.addEventListener('click', (e) => {
+    [participationUpload, participationIssue].forEach(link => link.addEventListener('click', (e) => {
       const check = updateParticipation();
       if (!check.ok) {
         e.preventDefault();
@@ -583,7 +593,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       // El enlace tiene que seguir en el documento mientras el navegador lo abre
       setTimeout(closeParticipation, 0);
-    });
+    }));
     // Intro en el campo equivale a pulsar «Subir archivos en GitHub»
     participationForm.addEventListener('submit', (e) => {
       e.preventDefault();

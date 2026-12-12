@@ -986,6 +986,10 @@ body.modal-open {
   margin: 0.75rem 0 0;
 }
 
+.participation-body .participation-issue {
+  margin-top: 1.25rem;
+}
+
 .participation-body .participation-guide {
   font-size: 0.9rem;
   margin: 1.25rem 0 0;
