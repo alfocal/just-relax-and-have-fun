@@ -12,6 +12,8 @@ document.addEventListener('DOMContentLoaded', () => {
     { view: 'animation', badge: 'GIF', title: 'la animación' },
     { view: 'timelapse', badge: 'TIMELAPSE', title: 'el timelapse del proceso' }
   ];
+  // Ruta de la semana de un Reto en la dirección: #/2026/w50 (es su enlace público)
+  const WEEK_ROUTE_RE = /^#\/(\d{4})\/w(\d{1,2})\/?$/i;
 
   const state = {
     challenges: [],
@@ -97,6 +99,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Llenar filtros
     populateFilters();
 
+    // Semana pedida en la dirección (#/2026/w50)
+    applyWeekRoute();
+
     // Renderizar
     renderGallery();
 
@@ -144,7 +149,17 @@ document.addEventListener('DOMContentLoaded', () => {
   function setupEventListeners() {
     filterWeek.addEventListener('change', (e) => {
       state.selectedWeek = e.target.value;
+      // Cada semana elegida es una entrada del historial: atrás y adelante las recorren
+      history.pushState(null, '', urlForWeek(state.selectedWeek));
       renderGallery();
+    });
+
+    // Atrás/adelante del navegador o ruta escrita a mano en la barra de direcciones
+    window.addEventListener('popstate', () => {
+      if (applyWeekRoute()) renderGallery();
+    });
+    window.addEventListener('hashchange', () => {
+      if (applyWeekRoute()) renderGallery();
     });
 
     filterAuthor.addEventListener('change', (e) => {
@@ -195,6 +210,40 @@ document.addEventListener('DOMContentLoaded', () => {
         setModalView(btn.dataset.view);
       });
     });
+  }
+
+  // Clave del filtro de semanas ('2026-w50') que pide la dirección, o 'all' si no pide
+  // ninguna, está mal formada o la semana no existe
+  function weekFromLocation() {
+    const match = WEEK_ROUTE_RE.exec(window.location.hash);
+    if (!match) return 'all';
+    const year = Number(match[1]);
+    const week = Number(match[2]);
+    const challenge = state.challenges.find(c =>
+      Number(c.year) === year && Number(String(c.week).replace(/^w/i, '')) === week);
+    return challenge ? `${challenge.year}-${challenge.week}` : 'all';
+  }
+
+  // Dirección de la página con la ruta de una semana; con 'all', sin ruta. Es relativa
+  // a la página, así que vale igual en preview.py y bajo /just-relax-and-have-fun/
+  function urlForWeek(weekKey) {
+    const base = window.location.pathname + window.location.search;
+    if (weekKey === 'all') return base;
+    const [year, week] = weekKey.split('-');
+    return `${base}#/${year}/${week}`;
+  }
+
+  // Lleva la semana de la dirección al filtro. Si la ruta no lleva a ninguna semana,
+  // la quita de la dirección (sin crear otra entrada del historial). Devuelve si cambió.
+  function applyWeekRoute() {
+    const weekKey = weekFromLocation();
+    if (window.location.hash && weekKey === 'all') {
+      history.replaceState(null, '', urlForWeek('all'));
+    }
+    filterWeek.value = weekKey;
+    if (weekKey === state.selectedWeek) return false;
+    state.selectedWeek = weekKey;
+    return true;
   }
 
   function renderGallery() {
