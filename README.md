@@ -43,23 +43,26 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
 
 ## 🚀 Cómo Participar
 
-Participar es tan fácil como enviar una **Pull Request**:
-
-1. **Revisa el reto semanal:** Ve a la carpeta `PixelArt/<año>/w<semana>/` y lee el archivo `challenge.md` (o consulta la [Galería Web](https://alfocal.github.io/just-relax-and-have-fun/)).
+1. **Revisa el reto semanal:** Consulta la [Galería Web](https://alfocal.github.io/just-relax-and-have-fun/) o lee el `challenge.md` de la carpeta `PixelArt/<año>/w<semana>/`.
 2. **Crea tu obra:** Dibuja a **32x32 px** usando únicamente los colores de la paleta indicada. Puedes descargarla desde la galería (**⬇️ .pal**) e importarla en tu editor.
-3. **Prepara tu carpeta:**
+3. **Súbela.** Tus archivos van en tu carpeta de autor (normalmente, tu usuario de GitHub) dentro de la semana:
    ```text
    PixelArt/
    └── 2026/
        └── w42/
            └── tu_nombre_de_usuario/
-               ├── mi_dibujo.png       <-- PNG reescalado (ej. 256x256 con Nearest Neighbor)
-               ├── mi_dibujo.gif       <-- Versión animada (opcional)
-               └── mi_dibujo.aseprite  <-- Archivo de trabajo editable (opcional)
+               ├── mi_dibujo.png            <-- PNG reescalado (ej. 256x256 con Nearest Neighbor)
+               ├── mi_dibujo.gif            <-- Versión animada (opcional)
+               ├── mi_dibujo_timelapse.gif  <-- Timelapse del proceso (opcional)
+               └── mi_dibujo.aseprite       <-- Archivo de trabajo editable (opcional)
    ```
    ¿Más de un diseño esa semana? Ponlos todos en tu carpeta, cada uno con su nombre y su archivo fuente con el mismo nombre (`gato.png` + `gato.aseprite`, `perro.png` + `perro.aseprite`).
-4. **Compruébalo en local (opcional):** Ejecuta `python3 scripts/preview.py` desde la carpeta del repositorio para ver la galería con tu obra antes de enviarlo. La terminal te avisa si la revisión de la PR va a encontrar algún problema. Más detalles en la [guía](PixelArt/README.md).
-5. **Envía tu Pull Request:** Abre un PR con el título `W<semana> - <tu_usuario>`. Se comprobará automáticamente que la galería entienda tus archivos. En cuanto se apruebe, tu obra aparecerá en la web automáticamente.
+
+   Hay dos formas de subirlos:
+   - **Desde la galería (sin Git):** pulsa **✏️ Participa** en la semana del reto, escribe tu carpeta (la galería la recuerda en tu navegador) y pulsa **Subir archivos en GitHub**. Se abre la página de subida de GitHub ya en tu carpeta, aunque aún no exista: arrastra la imagen, el `.aseprite` y el timelapse, y confirma el commit en `main`. Si no eres colaborador del repositorio, GitHub te ofrecerá proponer el cambio en una Pull Request.
+   - **Con una Pull Request:** crea la carpeta en tu copia del repositorio y abre un PR con el título `W<semana> - <tu_usuario>`. Antes puedes ejecutar `python3 scripts/preview.py` para ver la galería con tu obra (más detalles en la [guía](PixelArt/README.md)).
+
+   En los dos casos se comprueba automáticamente que la galería entienda tus archivos, y tu obra aparece en la web en cuanto llega a `main`.
 
 ---
 
@@ -77,7 +80,7 @@ Disponemos de un visor interactivo publicado con GitHub Pages donde puedes ver t
 just-relax-and-have-fun/
 ├── .github/workflows/
 │   ├── deploy-pages.yml           # Despliegue a GitHub Pages
-│   ├── validate-submissions.yml   # Revisión automática de cada Pull Request
+│   ├── validate-submissions.yml   # Revisión automática de cada Pull Request y de cada push a main
 │   ├── commit-palettes.yml        # Guarda el palette.pal de retos editados a mano
 │   └── weekly-challenge.yml       # Publica el reto nuevo cada lunes y actualiza la web
 ├── docs/                      # Archivos de la Galería Web (GitHub Pages)
