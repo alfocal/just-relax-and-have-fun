@@ -36,13 +36,16 @@ Cada lunes a las 07:13 UTC, `.github/workflows/weekly-challenge.yml` ejecuta `sc
 
 Después del despliegue, el job `release` publica la GitHub Release de la semana, la parte del **Aviso semanal** que llega a quien sigue el repositorio: etiqueta `2026-w51`, título «Semana 51 (2026) — <Tema>», notas con fechas, Tema, lienzo, Paleta (enlace a Lospec, número de colores, HEX y Creador de la Paleta) y enlace a la semana (`week_url`), y el `palette.pal` adjunto con el nombre de descarga de la galería (`palette_download_name()` en `build_gallery.py`). Todo eso sale de `scripts/weekly_release.py` (`release_for_challenge(ruta del challenge.md)` → `WeeklyRelease` con `tag`, `title`, `notes` y `asset_name`), a partir del `challenge.md`, así que también sirve para semanas ya publicadas; el generador lo deja en `GITHUB_OUTPUT` (`release_tag`, `release_title`, `release_notes` multilínea con delimitador, `release_asset`) incluso cuando la semana ya existía. La Release apunta al commit del Reto (el recién subido o, si ya existía, el que añadió su `challenge.md`). Si el Reto existe pero falta su Release, volver a lanzar el workflow la crea; si ya están los dos, no hace nada. Al cambiar el formato de `challenge.md`, comprueba que las notas siguen saliendo bien.
 
+Releases de las semanas pasadas: `scripts/past_releases.py` (de un solo uso, se lanza a mano con `gh` con sesión iniciada) crea las que faltan con ese mismo `weekly_release.py`. Para cada semana con `challenge.md` sin Release, de la más antigua a la más nueva, pone la etiqueta en el commit que añadió su `challenge.md` (`git log --diff-filter=A`) y adjunta el `.pal`; solo la semana más nueva queda como latest (`--latest`; las demás, `--latest=false`, así que si el Reto en curso ya tiene Release, la conserva). La decisión es pura (`plan_past_releases()`, probada con dobles de Git y de la lista de Releases) y la llamada a `gh` es fina. `--dry-run` imprime el plan sin crear nada; volver a ejecutarlo no hace nada. GitHub les pone la fecha del día en que se crean, y quien sigue el repositorio recibe un aviso por cada una.
+
 ## Comandos
 
 ```bash
 python3 scripts/build_gallery.py            # genera docs/data.json y docs/feed.xml, y lista avisos/errores
 python3 scripts/build_gallery.py --strict   # igual, pero sale con código 1 si hay errores (lo que corre en las PR)
 python3 scripts/generate_challenge.py --dry-run  # prueba la generación semanal sin escribir archivos
-python3 -m unittest discover -s tests       # pruebas de generate_challenge.py, build_gallery.py (y su feed) y public_urls.py
+python3 scripts/past_releases.py --dry-run  # lista las Releases de semanas pasadas que se crearían, sin crear nada
+python3 -m unittest discover -s tests       # pruebas de generate_challenge.py, build_gallery.py (y su feed), public_urls.py y past_releases.py
 
 # Previsualizar en http://localhost:8000/ (si el puerto está ocupado, usa el siguiente libre)
 python3 scripts/preview.py                   # abre el navegador; --sin-navegador para no abrirlo
