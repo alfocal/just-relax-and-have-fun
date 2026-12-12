@@ -12,6 +12,13 @@ document.addEventListener('DOMContentLoaded', () => {
     { view: 'animation', badge: 'GIF', title: 'la animación' },
     { view: 'timelapse', badge: 'TIMELAPSE', title: 'el timelapse del proceso' }
   ];
+  const REPO_URL = 'https://github.com/alfocal/just-relax-and-have-fun';
+  // Carpeta del Autor que recuerda la hoja de participación (solo en este navegador)
+  const FOLDER_STORAGE_KEY = 'just-relax-and-have-fun:carpeta';
+  // Marcador del enlace de subida cuando aún no se ha escrito ninguna carpeta
+  const FOLDER_PLACEHOLDER = 'tu-carpeta';
+  // Carpeta válida: letras, números, «-», «_» y «.», sin empezar por punto (nada de «/» ni «..»)
+  const FOLDER_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
   const state = {
     challenges: [],
@@ -71,6 +78,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const bgButtons = document.getElementById('bg-buttons');
   const viewControl = document.getElementById('view-control');
   const viewButtons = document.getElementById('view-buttons');
+
+  // Hoja de participación
+  const participationSheet = document.getElementById('participation-sheet');
+  const participationWeek = document.getElementById('participation-week');
+  const participationForm = document.getElementById('participation-form');
+  const participationFolder = document.getElementById('participation-folder');
+  const participationStatus = document.getElementById('participation-status');
+  const participationUpload = document.getElementById('participation-upload');
+  const participationClose = document.getElementById('participation-close');
+  let participationChallenge = null;
+  let participationTrigger = null;
 
   // Fetch Gallery Data
   async function loadGalleryData() {
@@ -169,6 +187,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
+    setupParticipationSheet();
+
     // Zoom buttons
     zoomButtons.querySelectorAll('button').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -259,8 +279,13 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="week-tag">${challenge.week.toUpperCase()} · ${challenge.year}</span>
         <h2 class="challenge-theme-title">Tema: <span>${escapeHtml(challenge.theme || 'Libre')}</span></h2>
       </div>
-      ${challenge.dates ? `<span class="challenge-dates">📅 ${escapeHtml(challenge.dates)}</span>` : ''}
+      <div class="challenge-header-actions">
+        ${challenge.dates ? `<span class="challenge-dates">📅 ${escapeHtml(challenge.dates)}</span>` : ''}
+        <button type="button" class="retro-btn btn-participate" aria-haspopup="dialog">✏️ Participa</button>
+      </div>
     `;
+    const participateBtn = header.querySelector('.btn-participate');
+    participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
     card.appendChild(header);
 
     // Barra de metadatos (Paleta Lospec)
@@ -318,7 +343,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (entries.length === 0) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1; padding: 2rem 1rem;">
-          <p>Aún no hay obras subidas para esta semana. ¡Sé el primero en enviar un Pull Request! 🎨</p>
+          <p>Aún no hay obras subidas para esta semana. ¡Sé el primero en participar! 🎨</p>
         </div>
       `;
     }
@@ -418,6 +443,96 @@ document.addEventListener('DOMContentLoaded', () => {
     card.appendChild(frame);
     card.appendChild(footer);
     return card;
+  }
+
+  // Hoja de participación: pide la carpeta del Autor, la recuerda y lleva a la página
+  // de subida de GitHub en main, ya en la carpeta de la semana más la del Autor
+  // (GitHub admite así una carpeta que aún no existe)
+  function cleanFolder(value) {
+    const folder = String(value || '').trim().replace(/^@+/, '');
+    if (!folder) return { ok: true, folder: '' };
+    return FOLDER_PATTERN.test(folder) ? { ok: true, folder } : { ok: false, folder: '' };
+  }
+
+  function readSavedFolder() {
+    try {
+      return cleanFolder(localStorage.getItem(FOLDER_STORAGE_KEY)).folder;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function saveFolder(folder) {
+    try {
+      if (folder) localStorage.setItem(FOLDER_STORAGE_KEY, folder);
+      else localStorage.removeItem(FOLDER_STORAGE_KEY);
+    } catch (e) {
+      // Sin localStorage (modo privado estricto): la carpeta dura solo esta visita
+    }
+  }
+
+  function uploadUrl(challenge, folder) {
+    const path = ['PixelArt', challenge.year, challenge.week, folder || FOLDER_PLACEHOLDER];
+    return `${REPO_URL}/upload/main/${path.map(part => encodeURIComponent(String(part))).join('/')}`;
+  }
+
+  function updateParticipation() {
+    const check = cleanFolder(participationFolder.value);
+    participationUpload.href = uploadUrl(participationChallenge, check.folder);
+    participationFolder.setAttribute('aria-invalid', check.ok ? 'false' : 'true');
+    participationStatus.classList.toggle('error', !check.ok);
+    participationStatus.textContent = check.ok
+      ? 'Se guarda en este navegador para la próxima vez.'
+      : 'Escribe solo el nombre de la carpeta: letras, números, guiones, guiones bajos y puntos.';
+    return check;
+  }
+
+  function openParticipation(challenge, trigger) {
+    participationChallenge = challenge;
+    participationTrigger = trigger;
+    participationWeek.textContent =
+      `Subirás tu obra a la carpeta de la semana ${challenge.weekNumber || challenge.week.slice(1)} (${challenge.year}), dentro de tu carpeta de autor.`;
+    participationFolder.value = readSavedFolder();
+    updateParticipation();
+    participationSheet.showModal();
+    participationFolder.focus();
+  }
+
+  function closeParticipation() {
+    if (participationSheet.open) participationSheet.close();
+  }
+
+  function setupParticipationSheet() {
+    // La carpeta se guarda al escribirla (si es válida), aunque luego se cierre la hoja sin subir nada
+    participationFolder.addEventListener('input', () => {
+      const check = updateParticipation();
+      if (check.ok) saveFolder(check.folder);
+    });
+    participationClose.addEventListener('click', closeParticipation);
+    // Pulsar fuera de la hoja (en el fondo) la cierra
+    participationSheet.addEventListener('click', (e) => {
+      if (e.target === participationSheet) closeParticipation();
+    });
+    // Escape cierra el diálogo por sí solo; al cerrarse, el foco vuelve al botón «Participa»
+    participationSheet.addEventListener('close', () => {
+      if (participationTrigger && participationTrigger.isConnected) participationTrigger.focus();
+      participationTrigger = null;
+    });
+    participationUpload.addEventListener('click', (e) => {
+      const check = updateParticipation();
+      if (!check.ok) {
+        e.preventDefault();
+        participationFolder.focus();
+        return;
+      }
+      // El enlace tiene que seguir en el documento mientras el navegador lo abre
+      setTimeout(closeParticipation, 0);
+    });
+    // Intro en el campo equivale a pulsar «Subir archivos en GitHub»
+    participationForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      participationUpload.click();
+    });
   }
 
   // Modal Functions
