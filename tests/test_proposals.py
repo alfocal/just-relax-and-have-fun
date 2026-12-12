@@ -14,12 +14,13 @@ import bank  # noqa: E402
 import proposals  # noqa: E402
 
 
-def cuerpo(tipo, propuesta, porque="_No response_"):
+def cuerpo(tipo, propuesta, porque="_No response_", *, paleta=None):
     """Cuerpo de issue tal como lo escribe GitHub al enviar el formulario «Proponer Tema o Paleta»."""
     return (
         f"### Tipo\n\n{tipo}\n\n"
         f"### Propuesta\n\n{propuesta}\n\n"
-        f"### Por qué te gusta\n\n{porque}\n"
+        + (f"### Paleta para el Tema\n\n{paleta}\n\n" if paleta is not None else "")
+        + f"### Por qué te gusta\n\n{porque}\n"
     )
 
 
@@ -55,9 +56,11 @@ class PlantillaTest(unittest.TestCase):
 
         self.assertRegex(texto, r"(?m)^name: Proponer Tema o Paleta$")
         etiquetas = re.findall(r"(?m)^\s+label: (.+)$", texto)
-        self.assertEqual(etiquetas, [proposals.FIELD_KIND, proposals.FIELD_VALUE, proposals.FIELD_WHY])
-        opciones = re.findall(r"(?m)^\s+- (Tema|Paleta)$", texto)
-        self.assertEqual(opciones, [proposals.KIND_THEME, proposals.KIND_PALETTE])
+        self.assertEqual(etiquetas, [
+            proposals.FIELD_KIND, proposals.FIELD_VALUE, proposals.FIELD_PAIRED_PALETTE, proposals.FIELD_WHY,
+        ])
+        opciones = re.findall(r"(?m)^        - (.+)$", texto.split("options:\n")[1])
+        self.assertEqual(opciones, [proposals.KIND_THEME, proposals.KIND_PALETTE, proposals.KIND_PAIR])
         self.assertRegex(texto, r"(?m)^labels: \[banco\]$")
 
 
@@ -337,6 +340,32 @@ class LineaDeComandosTest(unittest.TestCase):
 
         self.assertEqual(code, proposals.EXIT_REJECTED)
         self.assertIn("ya salió en un Reto", comentario)
+
+    def test_la_pareja_se_guarda_junta_y_su_paleta_cuenta_como_duplicada(self):
+        code, comentario = self.ejecutar(
+            cuerpo("Tema y Paleta", "Faro", paleta="https://lospec.com/palette-list/resurrect-64"),
+            http_get=lospec_falso({"resurrect-64": RESURRECT}),
+        )
+        self.assertEqual(code, 0)
+        banco = bank.load_bank(self.root)
+        self.assertEqual(banco.themes[-1], bank.BankEntry("Faro", "carla", 21, "resurrect-64"))
+        self.assertEqual(banco.palettes, ())
+        self.assertIn("Faro", comentario)
+        self.assertIn("Resurrect 64", comentario)
+        for texto in (cuerpo("Paleta", "RESURRECT-64"), cuerpo("Tema y Paleta", "Mar", paleta="resurrect-64")):
+            code, comentario = self.ejecutar(texto)
+            self.assertEqual(code, proposals.EXIT_REJECTED)
+            self.assertIn("#21", comentario)
+
+    def test_si_falla_una_parte_se_rechaza_toda_la_pareja(self):
+        for tema, paleta in [
+            ("brujula", "resurrect-64"), ("Faro", "homey-honey-12"),
+            ("Faro", "_No response_"), ("Faro", "borrada"),
+        ]:
+            with self.subTest(tema=tema, paleta=paleta):
+                code, _ = self.ejecutar(cuerpo("Tema y Paleta", tema, paleta=paleta), http_get=lospec_falso({}))
+                self.assertEqual(code, proposals.EXIT_REJECTED)
+                self.assertEqual((self.root / bank.BANK_PATH).read_text(encoding="utf-8"), self.banco_antes)
 
 
 if __name__ == "__main__":

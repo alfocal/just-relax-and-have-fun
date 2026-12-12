@@ -35,9 +35,11 @@ from generate_challenge import LOSPEC_BASE_URL as LOSPEC_PALETTES_URL, default_h
 # GitHub escribe cada respuesta bajo `### <etiqueta>`.
 FIELD_KIND = "Tipo"
 FIELD_VALUE = "Propuesta"
+FIELD_PAIRED_PALETTE = "Paleta para el Tema"
 FIELD_WHY = "Por qué te gusta"
 KIND_THEME = "Tema"
 KIND_PALETTE = "Paleta"
+KIND_PAIR = "Tema y Paleta"
 NO_RESPONSE = "_No response_"
 ACCEPTED_LABEL = "aceptada"
 EXIT_REJECTED = 3
@@ -91,61 +93,77 @@ def evaluate_proposal(issue_body: str, *, author: str, issue: int, bank: Bank, u
     fields = parse_issue_form(issue_body)
     kind = fields.get(FIELD_KIND, "")
     value = fields.get(FIELD_VALUE, "").strip()
-    if kind not in (KIND_THEME, KIND_PALETTE):
-        return Rejected(
-            f"No entiendo qué se propone: en «{FIELD_KIND}» tiene que poner «{KIND_THEME}» o «{KIND_PALETTE}». "
-            "Abre la Propuesta con el formulario «Proponer Tema o Paleta»."
-        )
+    if kind not in (KIND_THEME, KIND_PALETTE, KIND_PAIR):
+        return Rejected(f"Elige «{KIND_THEME}», «{KIND_PALETTE}» o «{KIND_PAIR}» en «{FIELD_KIND}».")
     if not value:
-        return Rejected(f"Falta la Propuesta: escribe el {kind} en el campo «{FIELD_VALUE}».")
+        return Rejected(f"Falta la Propuesta en el campo «{FIELD_VALUE}».")
     if "\n" in value:
         return Rejected(f"La Propuesta tiene que ir en una sola línea (en «{FIELD_VALUE}»).")
-    entry = BankEntry(value="", proposed_by=author.strip().lstrip("@"), issue=issue)
-    if kind == KIND_THEME:
-        return _evaluate_theme(value, entry, bank, used)
-    return _evaluate_palette(value, entry, bank, used, http_get)
+    paired_palette = fields.get(FIELD_PAIRED_PALETTE, "")
+    if kind == KIND_PAIR and not paired_palette:
+        return Rejected(f"Falta la Paleta de Lospec en «{FIELD_PAIRED_PALETTE}».")
+    if "\n" in paired_palette:
+        return Rejected(f"Escribe un solo enlace o slug de Lospec en «{FIELD_PAIRED_PALETTE}».")
+    if kind != KIND_PAIR and paired_palette:
+        return Rejected(f"Para proponer un Tema con su Paleta, elige «{KIND_PAIR}» en «{FIELD_KIND}».")
+
+    proposer = author.strip().lstrip("@")
+    if kind != KIND_PALETTE:
+        theme = " ".join(value.split())
+        conflict = _theme_conflict(theme, bank, used)
+        if conflict:
+            return conflict
+        entry = BankEntry(theme, proposer, issue)
+        description = f"el Tema «{theme}»"
+
+    if kind != KIND_THEME:
+        palette = _proposal_palette(paired_palette or value, bank, used, http_get)
+        if isinstance(palette, Rejected):
+            return palette
+        creator = f" de {palette.creator}" if palette.creator else ""
+        palette_description = f"la Paleta [{palette.name}]({palette.url}){creator} ({len(palette.colors)} colores)"
+        if kind == KIND_PAIR:
+            entry = replace(entry, paired_palette=palette.slug)
+            description += f" con {palette_description}"
+        else:
+            entry = BankEntry(palette.slug, proposer, issue)
+            description = palette_description
+
+    if kind == KIND_PALETTE:
+        updated = replace(bank, palettes=bank.palettes + (entry,))
+    else:
+        updated = replace(bank, themes=bank.themes + (entry,))
+    return Accepted(updated, entry, kind, description)
 
 
-def _evaluate_theme(value: str, entry: BankEntry, bank: Bank, used: UsedInChallenges):
-    theme = " ".join(value.split())
+def _theme_conflict(theme: str, bank: Bank, used: UsedInChallenges) -> Rejected | None:
     key = normalize_theme(theme)
     if key in used.themes:
         return Rejected(f"El Tema «{theme}» ya salió en un Reto.")
     for existing in bank.themes:
         if normalize_theme(existing.value) == key:
             return Rejected(f"El Tema «{theme}» ya está en el Banco de retos{_since(existing)}.")
-    entry = replace(entry, value=theme)
-    return Accepted(
-        bank=replace(bank, themes=bank.themes + (entry,)),
-        entry=entry,
-        kind=KIND_THEME,
-        description=f"el Tema «{theme}»",
-    )
+    return None
 
 
-def _evaluate_palette(value: str, entry: BankEntry, bank: Bank, used: UsedInChallenges, http_get):
+def _proposal_palette(value: str, bank: Bank, used: UsedInChallenges, http_get):
     key = palette_key(value)
     if key in used.palettes:
         return Rejected(f"La Paleta «{value}» ya salió en un Reto.")
     for existing in bank.palettes:
         if palette_key(existing.value) == key:
             return Rejected(f"La Paleta «{value}» ya está en el Banco de retos{_since(existing)}.")
+    for existing in bank.themes:
+        if existing.paired_palette and palette_key(existing.paired_palette) == key:
+            return Rejected(f"La Paleta «{value}» ya está en el Banco de retos{_since(existing)}.")
     try:
-        palette = fetch_lospec_palette(slug=value, http_get=http_get)
+        return fetch_lospec_palette(slug=value, http_get=http_get)
     except RuntimeError:
         return Rejected(
             f"No encuentro la Paleta «{value}» en Lospec (o Lospec no respondió). "
             f"Comprueba que el enlace abre la paleta en {LOSPEC_PALETTES_URL} o escribe solo su slug "
             "(lo que va después de `palette-list/`)."
         )
-    entry = replace(entry, value=palette.slug)
-    creator = f" de {palette.creator}" if palette.creator else ""
-    return Accepted(
-        bank=replace(bank, palettes=bank.palettes + (entry,)),
-        entry=entry,
-        kind=KIND_PALETTE,
-        description=f"la Paleta [{palette.name}]({palette.url}){creator} ({len(palette.colors)} colores)",
-    )
 
 
 def _since(entry: BankEntry) -> str:
@@ -156,11 +174,10 @@ def _since(entry: BankEntry) -> str:
 
 def accepted_comment(result: Accepted) -> str:
     """Comentario de la issue cuando la Propuesta entra en el Banco."""
-    pronoun = "lo" if result.kind == KIND_THEME else "la"
     return (
         f"✅ ¡Gracias, @{result.entry.proposed_by}! {result.description[0].upper()}{result.description[1:]} "
         f"ya está en el [Banco de retos]({REPO_URL}/blob/main/{BANK_PATH.as_posix()}).\n\n"
-        f"Saldrá algún lunes, cuando le toque en el sorteo, y el Reto dirá que {pronoun} propusiste tú.\n"
+        "Cuando salga tu Propuesta en el sorteo, el Reto mencionará tu usuario.\n"
     )
 
 

@@ -69,10 +69,11 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
 
 ## 💡 Proponer un Tema o una Paleta
 
-¿Te apetece dibujar algo concreto o has descubierto una paleta preciosa en Lospec? Abre una issue con el formulario 👉 [**Proponer Tema o Paleta**](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=proponer-tema-o-paleta.yml). Puede hacerlo cualquiera, aunque no sea colaborador del repositorio.
+¿Te apetece dibujar algo concreto o has descubierto una paleta preciosa en Lospec? Pulsa **💡 Proponer Tema o Paleta** en la cabecera de la galería para abrir el formulario de GitHub 👉 [**Proponer Tema o Paleta**](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=proponer-tema-o-paleta.yml). Puede hacerlo cualquiera, aunque no sea colaborador del repositorio.
 
 - **Tema:** una palabra en español.
 - **Paleta:** pega su enlace o su slug de [Lospec](https://lospec.com/palette-list) (vale también una paleta tuya, si la publicas allí).
+- **Tema y Paleta:** escribe el Tema en **Propuesta** y pega el enlace o el slug en **Paleta para el Tema**. Si se acepta, saldrán juntos en el mismo Reto.
 - **Por qué te gusta:** opcional, para convencer a quien la revisa.
 
 Cuando el dueño del repositorio le pone la etiqueta `aceptada`, el bot comprueba que la Paleta existe en Lospec y que ni el Tema ni la Paleta han salido ya en un Reto ni están ya en el **Banco de retos**. Si todo va bien, la añade al Banco, te contesta y cierra la issue; si no, te explica el motivo en la issue. Algún lunes, el sorteo la sacará y el Reto dirá que la propusiste tú.

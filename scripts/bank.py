@@ -5,7 +5,7 @@ Banco de retos: Temas y Paletas propuestos de los que se sortea primero cada Ret
 Vive en `banco/retos.json`, con dos listas que empiezan vacías:
 
     {
-      "temas":   [{"tema": "Brújula", "propuesto_por": "ana", "issue": 12}],
+      "temas":   [{"tema": "Brújula", "paleta": "pico-8", "propuesto_por": "ana", "issue": 12}],
       "paletas": [{"paleta": "resurrect-64", "propuesto_por": "bea", "issue": 13}]
     }
 
@@ -45,10 +45,11 @@ class BankError(ValueError):
 
 @dataclass(frozen=True)
 class BankEntry:
-    """Un Tema (su texto) o una Paleta (su slug de Lospec), con quien la propuso y su issue."""
+    """Un Tema o una Paleta. Un Tema puede llevar el slug de la Paleta que se propuso con él."""
     value: str
     proposed_by: str
     issue: int | None
+    paired_palette: str | None = None
 
 
 @dataclass(frozen=True)
@@ -99,10 +100,17 @@ def _entries(raw, field: str, path: Path) -> tuple[BankEntry, ...]:
         if not isinstance(value, str) or not value.strip() or not isinstance(user, str) or not user.strip():
             raise BankError(path, f"la entrada {position} de «{field}s» necesita «{field}» y «propuesto_por».")
         issue = item.get("issue")
+        paired_palette = None
+        if field == "tema" and "paleta" in item:
+            paired_palette = item["paleta"]
+            if not isinstance(paired_palette, str) or not paired_palette.strip():
+                raise BankError(path, f"la entrada {position} de «temas» necesita una Paleta válida.")
+            paired_palette = paired_palette.strip()
         entries.append(BankEntry(
             value=value.strip(),
             proposed_by=user.strip().lstrip("@"),
             issue=issue if isinstance(issue, int) else None,
+            paired_palette=paired_palette,
         ))
     return tuple(entries)
 
@@ -128,6 +136,8 @@ def _raw_entries(entries: tuple[BankEntry, ...], field: str) -> list[dict]:
     raw = []
     for entry in entries:
         item = {field: entry.value, "propuesto_por": entry.proposed_by}
+        if entry.paired_palette is not None:
+            item["paleta"] = entry.paired_palette
         if entry.issue is not None:
             item["issue"] = entry.issue
         raw.append(item)
@@ -160,7 +170,10 @@ def used_in_challenges(pixelart_dir: Path | str) -> UsedInChallenges:
 
 def unused_themes(bank: Bank, used: UsedInChallenges) -> list[BankEntry]:
     """Temas del Banco que aún no han salido en ningún Reto."""
-    return [e for e in bank.themes if normalize_theme(e.value) not in used.themes]
+    return [
+        e for e in bank.themes if normalize_theme(e.value) not in used.themes
+        and (not e.paired_palette or palette_key(e.paired_palette) not in used.palettes)
+    ]
 
 
 def unused_palettes(bank: Bank, used: UsedInChallenges) -> list[BankEntry]:
