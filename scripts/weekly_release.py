@@ -28,7 +28,7 @@ class WeeklyRelease:
     tag: str
     title: str
     notes: str
-    # Nombre de descarga del `palette.pal` (el mismo que en la galería); None si la ficha no tiene colores
+    # Nombre del archivo de la Paleta (el mismo que en la galería); None si la ficha no tiene colores
     asset_name: str | None
 
 

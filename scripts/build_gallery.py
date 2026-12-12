@@ -20,6 +20,7 @@ import sys
 import time
 import unicodedata
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 import feed
 
@@ -42,8 +43,6 @@ DUPLICATE_DIR_RE = re.compile(r"\s(copia|copy)(\s\d+)?$", re.IGNORECASE)
 HEX_COLOR_RE = re.compile(r"`(#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))`")
 # Mención de la Propuesta del Banco de retos: "- Propuesto por @ana", "- Propuesta por @bea"
 PROPOSAL_RE = re.compile(r"^[-*]?\s*propuest([oa])\s+por\s+@?([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)\b", re.IGNORECASE)
-# Paleta descargable de cada semana, generada desde los colores de challenge.md
-PALETTE_FILENAME = "palette.pal"
 
 # Problemas encontrados durante la generación: (nivel, ruta relativa, mensaje)
 problems = []
@@ -150,24 +149,22 @@ def palette_file_text(colors):
 
 def sync_palette_file(week_path, rel_dir, palette):
     """Crea o actualiza el .pal de la semana y devuelve su entrada para data.json (None si no hay colores)."""
-    if not palette["colors"]:
-        return None
+    week_dir = Path(week_path)
+    file_info = None
+    filename = None
+    if palette["colors"]:
+        filename = palette_download_name(palette["name"])
+        path = week_dir / filename
+        expected = palette_file_text(palette["colors"]).replace("\n", "\r\n").encode("ascii")
+        if not path.exists() or path.read_bytes() != expected:
+            path.write_bytes(expected)
+            report("aviso", path, "Paleta generada desde challenge.md: se guardará sola en el repositorio al llegar a main.")
+        file_info = {"filename": filename, "path": f"{rel_dir}/{filename}"}
 
-    path = os.path.join(week_path, PALETTE_FILENAME)
-    expected = palette_file_text(palette["colors"])
-    try:
-        with open(path, "r", encoding="ascii", errors="replace") as f:
-            current = f.read()
-    except OSError:
-        current = None
-
-    if current != expected:
-        # Saltos de línea CRLF, como los .pal de Lospec
-        with open(path, "w", encoding="ascii", newline="\r\n") as f:
-            f.write(expected)
-        report("aviso", path, "Paleta generada desde challenge.md: se guardará sola en el repositorio al llegar a main.")
-
-    return {"filename": palette_download_name(palette["name"]), "path": f"{rel_dir}/{PALETTE_FILENAME}"}
+    for previous in week_dir.glob("*.pal"):
+        if previous.name != filename and previous.is_file():
+            previous.unlink()
+    return file_info
 
 def palette_download_name(palette_name):
     """Nombre con el que se descarga el .pal (galería y Release): "N (L) ES" -> n-l-es.pal"""
@@ -408,10 +405,12 @@ def build_gallery():
         for week in weeks:
             week_path = os.path.join(year_path, week)
             challenge_md = os.path.join(week_path, "challenge.md")
+            meta = parse_challenge_md(challenge_md)
             if not os.path.exists(challenge_md):
                 report("aviso", week_path, "Falta challenge.md: se usarán un tema y una paleta genéricos.")
-            meta = parse_challenge_md(challenge_md)
-            meta["palette"]["file"] = sync_palette_file(week_path, f"PixelArt/{year}/{week}", meta["palette"])
+                meta["palette"]["file"] = None
+            else:
+                meta["palette"]["file"] = sync_palette_file(week_path, f"PixelArt/{year}/{week}", meta["palette"])
 
             week_num = int(re.sub(r"\D", "", week) or 0)
             challenge_entry = {

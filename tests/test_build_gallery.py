@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,40 @@ def challenge_md(creator_line: str) -> str:
         f"{creator_line}"
         "  - Colores (HEX): `#291e1a`, `#5a3428`\n"
     )
+
+
+class PaletteFileTests(unittest.TestCase):
+    def test_manual_challenge_keeps_only_the_current_palette_at_its_download_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gallery = GalleryBuild(root)
+            original = challenge_md("")
+            gallery.add_challenge("2026", "w50", original)
+            gallery.run()
+            week = root / "PixelArt/2026/w50"
+            self.assertTrue((week / "homey-honey-12.pal").is_file())
+
+            updated = original.replace("Homey Honey-12", "N (L) ES")
+            (week / "challenge.md").write_text(updated, encoding="utf-8")
+            palette = gallery.run()["challenges"][0]["palette"]
+            self.assertEqual(palette["file"], {
+                "filename": "n-l-es.pal", "path": "PixelArt/2026/w50/n-l-es.pal",
+            })
+            path = root / palette["file"]["path"]
+            self.assertEqual(list(week.glob("*.pal")), [path])
+            self.assertEqual(path.read_bytes(), b"JASC-PAL\r\n0100\r\n2\r\n41 30 26\r\n90 52 40\r\n")
+
+            (week / "challenge.md").write_text(updated.replace("#291e1a", "#fff"), encoding="utf-8")
+            gallery.run()
+            self.assertEqual(path.read_bytes(), b"JASC-PAL\r\n0100\r\n2\r\n255 255 255\r\n90 52 40\r\n")
+            os.utime(path, (100, 100))
+            gallery.run()
+            self.assertEqual(path.stat().st_mtime, 100)
+
+            (week / "challenge.md").write_text(updated.split("  - Colores")[0], encoding="utf-8")
+            palette = gallery.run()["challenges"][0]["palette"]
+            self.assertIsNone(palette["file"])
+            self.assertEqual(list(week.glob("*.pal")), [])
 
 
 class PaletteCreatorTests(unittest.TestCase):

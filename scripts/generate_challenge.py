@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 scripts/generate_challenge.py
-Genera el reto semanal en `PixelArt/<año>/w<semana>/challenge.md` y su `palette.pal`.
+Genera el reto semanal en `PixelArt/<año>/w<semana>/challenge.md` y su `.pal` con el nombre de descarga de la Paleta.
 """
 
 import argparse
@@ -405,21 +405,21 @@ def create_weekly_challenge(
     rng: random.Random | None = None,
     dry_run: bool = False,
 ) -> CreateResult:
-    """Genera `PixelArt/<año>/w<semana>/challenge.md` y `palette.pal` de forma idempotente."""
+    """Genera `PixelArt/<año>/w<semana>/challenge.md` y el .pal de la semana de forma idempotente."""
     root = Path(root_dir)
     pixelart_dir = root / "PixelArt"
     info = week_info(target_date)
     week_dir = pixelart_dir / str(info.year) / info.folder
     challenge_path = week_dir / "challenge.md"
-    palette_path = week_dir / build_gallery.PALETTE_FILENAME
 
     existing = _find_existing_challenge(pixelart_dir, info)
     if existing is not None:
+        palette_name = build_gallery.parse_challenge_md(existing)["palette"]["name"]
         return CreateResult(
             status=CreateStatus.ALREADY_EXISTS,
             week=info,
             challenge_path=existing,
-            palette_path=existing.parent / build_gallery.PALETTE_FILENAME,
+            palette_path=existing.with_name(build_gallery.palette_download_name(palette_name)),
             theme="",
             palette=None,
             markdown="",
@@ -446,6 +446,7 @@ def create_weekly_challenge(
         http_get=getter,
         rng=resolved_rng,
     )
+    palette_path = week_dir / build_gallery.palette_download_name(palette.name)
     markdown = render_challenge_md(
         info, chosen_theme, palette, theme_proposer=theme_proposer, palette_proposer=palette_proposer
     )
@@ -492,7 +493,7 @@ def _write_github_output(output_path: str, values: dict[str, str]) -> None:
 
 def main(argv: list[str] | None = None, *, http_get=None) -> int:
     parser = argparse.ArgumentParser(
-        description="Genera el reto semanal de pixel art (challenge.md y palette.pal)."
+        description="Genera el reto semanal de pixel art (challenge.md y la Paleta descargable)."
     )
     parser.add_argument(
         "--date",

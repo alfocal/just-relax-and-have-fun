@@ -1,6 +1,6 @@
 name: Publicar reto semanal
 
-# Genera cada lunes PixelArt/<año>/w<semana>/challenge.md y palette.pal,
+# Genera cada lunes PixelArt/<año>/w<semana>/challenge.md y su .pal,
 # lo commitea en main, dispara deploy-pages.yml para actualizar GitHub Pages
 # y publica la GitHub Release de la semana (Aviso semanal) con el .pal adjunto.
 # Si el Reto ya existe pero le falta la Release, volver a lanzarlo la crea.
@@ -43,6 +43,7 @@ jobs:
       release_title: ${{ steps.generate.outputs.release_title }}
       release_notes: ${{ steps.generate.outputs.release_notes }}
       release_asset: ${{ steps.generate.outputs.release_asset }}
+      release_source: ${{ steps.release_check.outputs.source }}
       release_publish: ${{ steps.release_check.outputs.publish }}
       release_sha: ${{ steps.release_check.outputs.sha }}
     steps:
@@ -139,6 +140,7 @@ jobs:
             exit 0
           fi
           echo "La Release $TAG se publicará en $sha."
+          echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "publish=true" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -172,7 +174,7 @@ jobs:
       - name: Checkout repositorio
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ needs.publish.outputs.release_source }}
 
       - name: Configurar Python
         uses: actions/setup-python@v7
@@ -195,10 +197,8 @@ jobs:
           fi
           files=()
           if [ -n "$ASSET" ]; then
-            # Asegura que palette.pal coincide con challenge.md y lo adjunta con el nombre de descarga de la galería
+            # Genera también el adjunto si se publica la Release de un Reto anterior.
             python3 scripts/build_gallery.py
-            mkdir -p "$RUNNER_TEMP/release"
-            cp -- "$PALETTE_PATH" "$RUNNER_TEMP/release/$ASSET"
-            files+=("$RUNNER_TEMP/release/$ASSET")
+            files+=("$PALETTE_PATH")
           fi
           gh release create "$TAG" --target "$SHA" --title "$TITLE" --notes "$NOTES" "${files[@]}"

@@ -152,7 +152,7 @@ class FetchLospecPaletteTests(unittest.TestCase):
 
 
 class CreateWeeklyChallengeTests(unittest.TestCase):
-    def test_creates_challenge_md_and_crlf_palette_pal_compatible_with_build_gallery(self):
+    def test_creates_challenge_md_and_named_palette_compatible_with_build_gallery(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             words_file = root / "words_es.txt"
@@ -174,7 +174,7 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             self.assertTrue(result.created)
             self.assertEqual(result.reason, "created")
             expected_md = root / "PixelArt" / "2026" / "w51" / "challenge.md"
-            expected_pal = root / "PixelArt" / "2026" / "w51" / "palette.pal"
+            expected_pal = expected_md.with_name("ink-and-cream.pal")
             self.assertEqual(result.challenge_path, expected_md)
             self.assertEqual(result.palette_path, expected_pal)
             self.assertTrue(expected_md.exists())
@@ -192,7 +192,7 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             self.assertIn("  - Creador de la paleta: LNS\n", md_text)
             self.assertNotIn("Autor de la paleta", md_text)
 
-            # palette.pal debe tener formato JASC-PAL con CRLF exacto
+            # El archivo de la Paleta debe tener formato JASC-PAL con CRLF exacto
             raw_pal = expected_pal.read_bytes()
             self.assertEqual(raw_pal, b"JASC-PAL\r\n0100\r\n2\r\n2 26 33\r\n232 220 215\r\n")
 
@@ -510,6 +510,7 @@ class GithubOutputTests(unittest.TestCase):
         self.assertEqual(outputs["release_tag"], "2026-w51")
         self.assertEqual(outputs["release_title"], "Semana 51 (2026) — Farol")
         self.assertEqual(outputs["release_asset"], "ink-and-cream.pal")
+        self.assertEqual(outputs["palette_path"], "PixelArt/2026/w51/ink-and-cream.pal")
         notes = outputs["release_notes"]
         self.assertIn("14 Diciembre 2026 - 20 Diciembre 2026", notes)
         self.assertIn("**Tema**: Farol", notes)
@@ -545,6 +546,7 @@ class GithubOutputTests(unittest.TestCase):
         self.assertEqual(outputs["release_tag"], "2026-w50")
         self.assertEqual(outputs["release_title"], "Semana 50 (2026) — Iglesia")
         self.assertEqual(outputs["release_asset"], "homey-honey-12.pal")
+        self.assertEqual(outputs["palette_path"], "PixelArt/2026/w50/homey-honey-12.pal")
         self.assertIn("(1 color)", outputs["release_notes"])
         self.assertIn("**Creador de la Paleta**: Qirlfriend", outputs["release_notes"])
         self.assertIn("https://alfocal.github.io/just-relax-and-have-fun/#/2026/w50", outputs["release_notes"])

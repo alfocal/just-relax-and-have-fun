@@ -99,7 +99,7 @@ just-relax-and-have-fun/
 │   ├── deploy-pages.yml           # Despliegue a GitHub Pages
 │   ├── participation-issue.yml    # Publica la obra de una issue de participación
 │   ├── validate-submissions.yml   # Revisión automática de cada Pull Request y de cada push a main
-│   ├── commit-palettes.yml        # Guarda el palette.pal de retos editados a mano
+│   ├── commit-palettes.yml        # Guarda el .pal de los Retos editados a mano
 │   ├── aceptar-propuesta.yml      # Añade al Banco de retos la Propuesta con la etiqueta aceptada
 │   └── weekly-challenge.yml       # Publica el reto nuevo cada lunes, actualiza la web y crea su Release
 ├── docs/                      # Archivos de la Galería Web (GitHub Pages)
@@ -109,7 +109,7 @@ just-relax-and-have-fun/
 │   └── data.json              # Índice generado de retos y obras
 ├── scripts/
 │   ├── build_gallery.py       # Generador del índice de obras y validador de las obras
-│   ├── generate_challenge.py  # Generador semanal de challenge.md y palette.pal
+│   ├── generate_challenge.py  # Generador semanal de challenge.md y la Paleta descargable
 │   ├── participation_issue.py # Coloca y revisa la obra de una issue de participación
 │   ├── weekly_release.py      # Título, notas y .pal de la Release de cada semana
 │   ├── bank.py                # Banco de retos: lectura, escritura y lo que ya salió en un Reto
@@ -123,7 +123,7 @@ just-relax-and-have-fun/
 │   └── 2026/
 │       └── w42/
 │           ├── challenge.md   # Información del reto (tema y paleta Lospec)
-│           ├── palette.pal    # Paleta descargable, generada desde challenge.md
+│           ├── resurrect-64.pal # Paleta descargable, generada desde challenge.md
 │           └── sgarcia/       # Una carpeta por autor (usuario de GitHub)
 │               ├── rest.png
 │               └── rest.aseprite

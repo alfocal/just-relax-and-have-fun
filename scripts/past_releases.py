@@ -35,7 +35,7 @@ class PlannedRelease:
     sha: str
     # Solo la semana más nueva con challenge.md, y solo si aún no tenía Release
     latest: bool
-    # Contenido del `.pal` adjunto (JASC-PAL, el mismo que `palette.pal`); None si la ficha no tiene colores
+    # Contenido del `.pal` adjunto (JASC-PAL, como en la galería); None si la ficha no tiene colores
     asset_text: str | None
 
 
@@ -169,7 +169,7 @@ def main(argv=None, *, existing_tags=gh_existing_tags, added_commit=git_added_co
                 folder = Path(tmp) / item.release.tag
                 folder.mkdir()
                 asset_path = folder / item.release.asset_name
-                # Saltos de línea CRLF, como `palette.pal` y los .pal de Lospec
+                # Saltos de línea CRLF, como los .pal de Lospec
                 with open(asset_path, "w", encoding="ascii", newline="\r\n") as f:
                     f.write(item.asset_text)
             try:

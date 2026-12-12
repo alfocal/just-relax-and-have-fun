@@ -20,7 +20,7 @@ Cada semana se publicará un nuevo desafío con las siguientes condiciones fijas
 
 ## 🛠️ Cómo Generar el Reto de una Nueva Semana
 
-Cada lunes por la mañana (07:13 UTC) el repositorio publica automáticamente el reto de la semana mediante GitHub Actions (`.github/workflows/weekly-challenge.yml`): elige el Tema y la Paleta **del Banco de retos o al azar** (cada uno por separado: primero, al azar entre las Propuestas del Banco que aún no han salido en ningún Reto; si no queda ninguna, una palabra en español y una paleta aleatoria de Lospec sin repetir anteriores), crea `PixelArt/<AÑO>/w<Nº_SEMANA>/challenge.md` junto a su `palette.pal` y actualiza la galería web. Después publica la **Release** de la semana en GitHub (`2026-w51`, «Semana 51 (2026) — Tema»), parte del **Aviso semanal**: lleva las fechas, el Tema, la Paleta con sus colores y su Creador, quién propuso el Tema o la Paleta si salieron del Banco, el enlace a la semana en la galería y el `.pal` adjunto para importarlo en tu editor. Para recibirla, pulsa **Watch → Custom → Releases** en el repositorio. También puede lanzarse a mano desde la pestaña **Actions** (*Publicar reto semanal*) o en local con `python3 scripts/generate_challenge.py`.
+Cada lunes por la mañana (07:13 UTC) el repositorio publica automáticamente el reto de la semana mediante GitHub Actions (`.github/workflows/weekly-challenge.yml`): elige el Tema y la Paleta **del Banco de retos o al azar** (cada uno por separado: primero, al azar entre las Propuestas del Banco que aún no han salido en ningún Reto; si no queda ninguna, una palabra en español y una paleta aleatoria de Lospec sin repetir anteriores), crea `PixelArt/<AÑO>/w<Nº_SEMANA>/challenge.md` junto al `.pal` con el nombre de descarga de la Paleta y actualiza la galería web. Después publica la **Release** de la semana en GitHub (`2026-w51`, «Semana 51 (2026) — Tema»), parte del **Aviso semanal**: lleva las fechas, el Tema, la Paleta con sus colores y su Creador, quién propuso el Tema o la Paleta si salieron del Banco, el enlace a la semana en la galería y el `.pal` adjunto para importarlo en tu editor. Para recibirla, pulsa **Watch → Custom → Releases** en el repositorio. También puede lanzarse a mano desde la pestaña **Actions** (*Publicar reto semanal*) o en local con `python3 scripts/generate_challenge.py`.
 
 El **Banco de retos** está en [`banco/retos.json`](../banco/retos.json): dos listas, `temas` (`{"tema": "Brújula", "propuesto_por": "usuario", "issue": 12}`) y `paletas` (`{"paleta": "slug-de-lospec", "propuesto_por": "usuario", "issue": 13}`). Cuando un Reto usa una de sus Propuestas, su ficha, la galería, la Release y el feed dicen «propuesto por @usuario» (el Tema) o «propuesta por @usuario» (la Paleta). Lo que ya salió no se borra del Banco: el sorteo lo reconoce en los `challenge.md` publicados y no lo repite. El Tema o la Paleta que se fuercen al lanzar el workflow a mano mandan sobre el Banco.
 
@@ -46,7 +46,7 @@ Si prefieres prepararlo manualmente, sigue estos pasos:
    - Estructura de carpetas: `PixelArt/<AÑO>/w<Nº_SEMANA>/`
      *Ejemplo:* `PixelArt/2026/w42/`
    - Dentro de esa carpeta, crea el archivo `challenge.md` usando la plantilla a continuación.
-   - No hace falta nada más: al llegar a `main`, se genera y se guarda solo `palette.pal` en esa carpeta a partir de los colores de `challenge.md`. Es el archivo que se descarga desde la galería con el botón **⬇️ .pal**.
+   - No hace falta nada más: al llegar a `main`, se genera el archivo a partir de los colores de `challenge.md`. Su nombre sale del de la Paleta (por ejemplo, *N (L) ES* se guarda como `n-l-es.pal`). Si cambias de Paleta, el archivo nuevo sustituye al anterior. Ese mismo archivo se descarga desde la galería con el botón **⬇️ .pal** y se adjunta a la Release semanal.
 
 ### 📋 Plantilla para `challenge.md`
 
@@ -96,7 +96,7 @@ PixelArt/
 └── 2026/
     └── w42/
         ├── challenge.md
-        ├── palette.pal          <-- Paleta de la semana (para importarla en tu editor)
+        ├── resurrect-64.pal     <-- Paleta de la semana (para importarla en tu editor)
         └── tu_usuario/          <-- Tu carpeta
             ├── dibujo.png       <-- Tu imagen PNG (agrandada)
             └── dibujo.aseprite  <-- Archivo fuente (opcional)
