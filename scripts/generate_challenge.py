@@ -15,6 +15,7 @@ import random
 import re
 import sys
 import unicodedata
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,6 +27,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import build_gallery  # noqa: E402
 from public_urls import REPO_URL  # noqa: E402
+import weekly_release  # noqa: E402
 
 LOSPEC_BASE_URL = "https://lospec.com/palette-list"
 LOSPEC_RANDOM_URL = f"{LOSPEC_BASE_URL}/random"
@@ -462,13 +464,18 @@ def create_weekly_challenge(
 
 
 def _write_github_output(output_path: str, values: dict[str, str]) -> None:
+    """Añade salidas al GITHUB_OUTPUT: `clave=valor`, o con delimitador si el valor tiene varias líneas."""
     with open(output_path, "a", encoding="utf-8") as f:
         for key, value in values.items():
-            clean = str(value).replace("\r", " ").replace("\n", " ")
-            f.write(f"{key}={clean}\n")
+            text = str(value).replace("\r", "")
+            if "\n" in text:
+                delimiter = f"FIN_{uuid.uuid4().hex}"
+                f.write(f"{key}<<{delimiter}\n{text}\n{delimiter}\n")
+            else:
+                f.write(f"{key}={text}\n")
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, http_get=None) -> int:
     parser = argparse.ArgumentParser(
         description="Genera el reto semanal de pixel art (challenge.md y palette.pal)."
     )
@@ -483,6 +490,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Muestra el challenge.md que se generaría sin escribir archivos.",
     )
+    parser.add_argument("--root", help=argparse.SUPPRESS)  # raíz del repositorio (para las pruebas)
     args = parser.parse_args(argv)
 
     if args.date:
@@ -490,12 +498,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         target_date = datetime.now(DEFAULT_TIMEZONE).date()
 
-    root_dir = SCRIPT_DIR.parent
+    root_dir = Path(args.root) if args.root else SCRIPT_DIR.parent
     result = create_weekly_challenge(
         root_dir,
         target_date,
         theme=args.theme,
         palette_slug=args.palette,
+        http_get=http_get,
         dry_run=args.dry_run,
     )
 
@@ -503,18 +512,25 @@ def main(argv: list[str] | None = None) -> int:
     rel_challenge = os.path.relpath(result.challenge_path, root_dir)
     rel_palette = os.path.relpath(result.palette_path, root_dir)
     if github_output:
-        _write_github_output(
-            github_output,
-            {
-                "created": "true" if result.created else "false",
-                "year": str(result.week.year),
-                "week": str(result.week.week),
-                "folder": result.week.folder,
-                "theme": result.theme,
-                "challenge_path": rel_challenge,
-                "palette_path": rel_palette,
-            },
-        )
+        outputs = {
+            "created": "true" if result.created else "false",
+            "year": str(result.week.year),
+            "week": str(result.week.week),
+            "folder": result.week.folder,
+            "theme": result.theme,
+            "challenge_path": rel_challenge,
+            "palette_path": rel_palette,
+        }
+        if result.status is not CreateStatus.DRY_RUN:
+            # También si el Reto ya existía: así el workflow crea la Release si le falta
+            release = weekly_release.release_for_challenge(result.challenge_path)
+            outputs.update({
+                "release_tag": release.tag,
+                "release_title": release.title,
+                "release_notes": release.notes,
+                "release_asset": release.asset_name or "",
+            })
+        _write_github_output(github_output, outputs)
 
     if result.status is CreateStatus.ALREADY_EXISTS:
         print(f"ℹ️ El reto de {result.week.year}/{result.week.folder} ya existe en {rel_challenge}; no se modifica.")

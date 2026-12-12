@@ -148,10 +148,13 @@ def sync_palette_file(week_path, rel_dir, palette):
             f.write(expected)
         report("aviso", path, "Paleta generada desde challenge.md: se guardará sola en el repositorio al llegar a main.")
 
-    # Se descarga con el nombre de la paleta: "N (L) ES" -> n-l-es.pal
-    ascii_name = unicodedata.normalize("NFKD", palette["name"]).encode("ascii", "ignore").decode()
+    return {"filename": palette_download_name(palette["name"]), "path": f"{rel_dir}/{PALETTE_FILENAME}"}
+
+def palette_download_name(palette_name):
+    """Nombre con el que se descarga el .pal (galería y Release): "N (L) ES" -> n-l-es.pal"""
+    ascii_name = unicodedata.normalize("NFKD", palette_name).encode("ascii", "ignore").decode()
     slug = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-") or "paleta"
-    return {"filename": f"{slug}.pal", "path": f"{rel_dir}/{PALETTE_FILENAME}"}
+    return f"{slug}.pal"
 
 def image_size(filepath):
     """Devuelve (ancho, alto) de un PNG o GIF, o None si no se puede leer."""
