@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-BUILD_SCRIPT = ROOT_DIR / "scripts" / "build_gallery.py"
+SCRIPTS_DIR = ROOT_DIR / "scripts"
 
 
 class GalleryBuild:
@@ -16,7 +16,9 @@ class GalleryBuild:
     def __init__(self, root: Path):
         self.root = root
         (root / "scripts").mkdir()
-        shutil.copy(BUILD_SCRIPT, root / "scripts" / "build_gallery.py")
+        # Todos los módulos: el constructor importa los suyos (public_urls, feed...)
+        for script in SCRIPTS_DIR.glob("*.py"):
+            shutil.copy(script, root / "scripts" / script.name)
 
     def add_challenge(self, year: str, week: str, challenge_md: str) -> None:
         week_dir = self.root / "PixelArt" / year / week
