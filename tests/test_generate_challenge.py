@@ -1,10 +1,14 @@
+import contextlib
+import io
 import json
+import os
 import random
 import sys
 import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR / "scripts"))
@@ -307,6 +311,115 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
         self.assertGreaterEqual(len(words), 100)
         lowered = [w.lower() for w in words]
         self.assertEqual(len(lowered), len(set(lowered)))
+
+
+def read_github_output(path: Path) -> dict:
+    """Lee un archivo GITHUB_OUTPUT con `clave=valor` y `clave<<DELIMITADOR ... DELIMITADOR`."""
+    outputs = {}
+    lines = path.read_text(encoding="utf-8").split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if not line:
+            continue
+        if "<<" in line and ("=" not in line or line.index("<<") < line.index("=")):
+            key, delimiter = line.split("<<", 1)
+            value_lines = []
+            while lines[i] != delimiter:
+                value_lines.append(lines[i])
+                i += 1
+            i += 1
+            outputs[key] = "\n".join(value_lines)
+        else:
+            key, value = line.split("=", 1)
+            outputs[key] = value
+    return outputs
+
+
+class GithubOutputTests(unittest.TestCase):
+    """El generador deja en GITHUB_OUTPUT lo que necesita el workflow para publicar la Release."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.output_path = self.root / "github_output.txt"
+        self.output_path.touch()
+        patcher = mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output_path)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self._tmp.cleanup)
+
+    def run_generator(self, *args, http_get=None):
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = generate_challenge.main(["--root", str(self.root), *args], http_get=http_get)
+        self.assertEqual(code, 0)
+        return read_github_output(self.output_path)
+
+    def test_new_challenge_leaves_release_tag_title_notes_and_palette_asset(self):
+        http_get = _make_http_stub(
+            word_response=["farol"],
+            random_slugs=["ink-and-cream"],
+            palettes={"ink-and-cream": {"name": "Ink and Cream", "author": "LNS", "colors": ["021a21", "e8dcd7"]}},
+        )
+
+        outputs = self.run_generator("--date", "2026-12-16", http_get=http_get)
+
+        self.assertEqual(outputs["created"], "true")
+        self.assertEqual(outputs["release_tag"], "2026-w51")
+        self.assertEqual(outputs["release_title"], "Semana 51 (2026) — Farol")
+        self.assertEqual(outputs["release_asset"], "ink-and-cream.pal")
+        notes = outputs["release_notes"]
+        self.assertIn("14 Diciembre 2026 - 20 Diciembre 2026", notes)
+        self.assertIn("**Tema**: Farol", notes)
+        self.assertIn("32 × 32 px", notes)
+        self.assertIn("[Ink and Cream](https://lospec.com/palette-list/ink-and-cream) (2 colores)", notes)
+        self.assertIn("`#021a21`, `#e8dcd7`", notes)
+        self.assertIn("**Creador de la Paleta**: LNS", notes)
+        self.assertIn("ink-and-cream.pal", notes)
+        self.assertIn("https://alfocal.github.io/just-relax-and-have-fun/#/2026/w51", notes)
+        self.assertGreater(notes.count("\n"), 3, "Las notas deben conservar sus saltos de línea")
+
+    def test_existing_challenge_still_leaves_its_release_so_the_workflow_can_create_it_if_missing(self):
+        week_dir = self.root / "PixelArt" / "2026" / "w50"
+        week_dir.mkdir(parents=True)
+        (week_dir / "challenge.md").write_text(
+            "# 🏆 Reto Pixel Art - Semana 50 (2026)\n"
+            "\n"
+            "- **📅 Fechas:** 7 Diciembre 2026 - 13 Diciembre 2026\n"
+            "- **💡 Tema:** **Iglesia**\n"
+            "- **📏 Tamaño:** 32 × 32 píxeles\n"
+            "- **🎨 Paleta:** [Homey Honey-12](https://lospec.com/palette-list/homey-honey-12) (1 color)\n"
+            "  - Autor de la paleta: Qirlfriend\n"
+            "  - Colores (HEX): `#291e1a`\n",
+            encoding="utf-8",
+        )
+
+        def fail_if_called(*args, **kwargs):
+            raise AssertionError("No debería hacer peticiones HTTP si la semana ya existe")
+
+        outputs = self.run_generator("--date", "2026-12-07", http_get=fail_if_called)
+
+        self.assertEqual(outputs["created"], "false")
+        self.assertEqual(outputs["release_tag"], "2026-w50")
+        self.assertEqual(outputs["release_title"], "Semana 50 (2026) — Iglesia")
+        self.assertEqual(outputs["release_asset"], "homey-honey-12.pal")
+        self.assertIn("(1 color)", outputs["release_notes"])
+        self.assertIn("**Creador de la Paleta**: Qirlfriend", outputs["release_notes"])
+        self.assertIn("https://alfocal.github.io/just-relax-and-have-fun/#/2026/w50", outputs["release_notes"])
+
+    def test_dry_run_leaves_no_release(self):
+        http_get = _make_http_stub(
+            palettes={"resurrect-64": {"name": "Resurrect 64", "author": "Kerrie Lake", "colors": ["2e222f"]}},
+        )
+
+        outputs = self.run_generator(
+            "--date", "2026-12-16", "--theme", "Faro", "--palette", "resurrect-64", "--dry-run",
+            http_get=http_get,
+        )
+
+        self.assertEqual(outputs["created"], "false")
+        self.assertNotIn("release_tag", outputs)
 
 
 if __name__ == "__main__":
