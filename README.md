@@ -66,6 +66,18 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
 
 ---
 
+## 💡 Proponer un Tema o una Paleta
+
+¿Te apetece dibujar algo concreto o has descubierto una paleta preciosa en Lospec? Abre una issue con el formulario 👉 [**Proponer Tema o Paleta**](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=proponer-tema-o-paleta.yml). Puede hacerlo cualquiera, aunque no sea colaborador del repositorio.
+
+- **Tema:** una palabra en español.
+- **Paleta:** pega su enlace o su slug de [Lospec](https://lospec.com/palette-list) (vale también una paleta tuya, si la publicas allí).
+- **Por qué te gusta:** opcional, para convencer a quien la revisa.
+
+Cuando el dueño del repositorio le pone la etiqueta `aceptada`, el bot comprueba que la Paleta existe en Lospec y que ni el Tema ni la Paleta han salido ya en un Reto ni están ya en el **Banco de retos**. Si todo va bien, la añade al Banco, te contesta y cierra la issue; si no, te explica el motivo en la issue. Algún lunes, el sorteo la sacará y el Reto dirá que la propusiste tú.
+
+---
+
 ## 🌐 Galería Web en GitHub Pages
 
 Disponemos de un visor interactivo publicado con GitHub Pages donde puedes ver todas las obras expuestas por semana, explorar las paletas de Lospec usadas (con su creador), ver las obras de cada autor, inspeccionarlas ampliadas con renderizado *pixel-perfect* y elegir la apariencia de la página (Oscuro, Claro, Game Boy, Pico-8 o Cyberpunk):
@@ -78,10 +90,13 @@ Disponemos de un visor interactivo publicado con GitHub Pages donde puedes ver t
 
 ```text
 just-relax-and-have-fun/
+├── .github/ISSUE_TEMPLATE/
+│   └── proponer-tema-o-paleta.yml # Formulario para proponer un Tema o una Paleta al Banco de retos
 ├── .github/workflows/
 │   ├── deploy-pages.yml           # Despliegue a GitHub Pages
 │   ├── validate-submissions.yml   # Revisión automática de cada Pull Request y de cada push a main
 │   ├── commit-palettes.yml        # Guarda el palette.pal de retos editados a mano
+│   ├── aceptar-propuesta.yml      # Añade al Banco de retos la Propuesta con la etiqueta aceptada
 │   └── weekly-challenge.yml       # Publica el reto nuevo cada lunes, actualiza la web y crea su Release
 ├── docs/                      # Archivos de la Galería Web (GitHub Pages)
 │   ├── index.html             # Interfaz web retro de la galería
@@ -92,6 +107,8 @@ just-relax-and-have-fun/
 │   ├── build_gallery.py       # Generador del índice de obras y validador de las obras
 │   ├── generate_challenge.py  # Generador semanal de challenge.md y palette.pal
 │   ├── weekly_release.py      # Título, notas y .pal de la Release de cada semana
+│   ├── bank.py                # Banco de retos: lectura, escritura y lo que ya salió en un Reto
+│   ├── proposals.py           # Aceptación de Propuestas para el Banco de retos
 │   ├── words_es.txt           # Lista local de palabras en español de respaldo
 │   └── preview.py             # Previsualización local de la galería, igual que en GitHub Pages
 ├── banco/

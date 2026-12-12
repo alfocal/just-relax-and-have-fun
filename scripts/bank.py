@@ -11,7 +11,7 @@ Vive en `banco/retos.json`, con dos listas que empiezan vacías:
 
 Lo que ya ha salido en un Reto no se apunta en ningún sitio: se deduce de los
 `challenge.md` publicados (`used_in_challenges`). Lo usan el generador semanal y
-la aceptación de Propuestas.
+la aceptación de Propuestas (`scripts/proposals.py`), que lo escribe con `save_bank`.
 """
 
 from dataclasses import dataclass
@@ -122,6 +122,25 @@ def load_bank(root_dir: Path | str) -> Bank:
         themes=_entries(payload.get("temas", []), "tema", path),
         palettes=_entries(payload.get("paletas", []), "paleta", path),
     )
+
+
+def _raw_entries(entries: tuple[BankEntry, ...], field: str) -> list[dict]:
+    raw = []
+    for entry in entries:
+        item = {field: entry.value, "propuesto_por": entry.proposed_by}
+        if entry.issue is not None:
+            item["issue"] = entry.issue
+        raw.append(item)
+    return raw
+
+
+def save_bank(root_dir: Path | str, bank: Bank) -> Path:
+    """Escribe el Banco de retos en `banco/retos.json`, en el formato que lee `load_bank`."""
+    path = Path(root_dir) / BANK_PATH
+    payload = {"temas": _raw_entries(bank.themes, "tema"), "paletas": _raw_entries(bank.palettes, "paleta")}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def used_in_challenges(pixelart_dir: Path | str) -> UsedInChallenges:
