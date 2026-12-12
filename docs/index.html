@@ -198,6 +198,24 @@
     </div>
   </div>
 
+  <!-- Hoja de participación: la abre el botón «Participa» de cada semana (app.js) -->
+  <dialog id="participation-sheet" class="participation-sheet" aria-labelledby="participation-title">
+    <div class="participation-body">
+      <button type="button" class="modal-close" id="participation-close" aria-label="Cerrar">&times;</button>
+      <h2 class="participation-title" id="participation-title">Participa</h2>
+      <p id="participation-week">Subirás tu obra a la carpeta de la semana.</p>
+      <form id="participation-form" novalidate>
+        <label for="participation-folder" class="control-label">Tu carpeta <span class="participation-hint">(normalmente, tu usuario de GitHub)</span></label>
+        <input id="participation-folder" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore
+          placeholder="tu-carpeta" aria-describedby="participation-status">
+        <p class="participation-status" id="participation-status" aria-live="polite">Se guarda en este navegador para la próxima vez.</p>
+        <a class="retro-btn" id="participation-upload" href="#" target="_blank" rel="noopener">⬆️ Subir archivos en GitHub</a>
+        <p class="participation-help">Arrastra allí tu imagen, tu <code>.aseprite</code> y tu timelapse, y confirma el commit.</p>
+      </form>
+      <p class="participation-guide"><a href="https://github.com/alfocal/just-relax-and-have-fun/blob/main/PixelArt/README.md#-cómo-participar-y-subir-tu-obra" target="_blank" rel="noopener">📜 ¿Primera vez? Lee cómo participar</a></p>
+    </div>
+  </dialog>
+
   <script src="app.js"></script>
 </body>
 </html>

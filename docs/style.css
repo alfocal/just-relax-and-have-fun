@@ -897,6 +897,120 @@ body.modal-open {
   }
 }
 
+/* Botón «Participa» de cada semana, junto a las fechas */
+.challenge-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.btn-participate {
+  background: var(--color-green);
+  color: var(--text-on-cyan);
+}
+
+/* Hoja de participación (<dialog> nativo: Escape y el foco los gestiona el navegador) */
+.participation-sheet {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 2px solid var(--border-bright);
+  box-shadow: 8px 8px 0px #000;
+  border-radius: 6px;
+  padding: 0;
+  /* El reset de márgenes de «*» quita el centrado del <dialog>: se devuelve aquí */
+  margin: auto;
+  width: min(100% - 1.5rem, 30rem);
+  max-height: calc(100% - 1.5rem);
+}
+
+.participation-sheet::backdrop {
+  background: rgba(5, 6, 10, 0.75);
+}
+
+.participation-body {
+  position: relative;
+  padding: 1.5rem;
+  font-family: var(--font-body);
+}
+
+.participation-body p {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+}
+
+.participation-title {
+  font-family: var(--font-pixel);
+  font-size: 0.95rem;
+  color: var(--color-cyan);
+  margin: 0 2.5rem 1rem 0;
+  line-height: 1.4;
+}
+
+.participation-hint {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+}
+
+.participation-body input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 0.65rem 1rem;
+  border-radius: 4px;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  outline: none;
+  margin-bottom: 0.4rem;
+}
+
+.participation-body input:focus {
+  border-color: var(--color-cyan);
+}
+
+.participation-body input[aria-invalid="true"] {
+  border-color: var(--color-pink);
+}
+
+.participation-body .participation-status {
+  font-size: 0.85rem;
+}
+
+.participation-body .participation-status.error {
+  color: var(--color-pink);
+}
+
+.participation-body .participation-help {
+  font-size: 0.85rem;
+  margin: 0.75rem 0 0;
+}
+
+.participation-body .participation-guide {
+  font-size: 0.9rem;
+  margin: 1.25rem 0 0;
+}
+
+.participation-guide a {
+  color: var(--color-cyan);
+}
+
+/* En el móvil la hoja sube desde abajo, a lo ancho de la pantalla */
+@media (max-width: 768px) {
+  .participation-sheet {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 12px 12px 0 0;
+    border-bottom: none;
+    box-shadow: none;
+  }
+
+  .participation-body {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--border-color);
