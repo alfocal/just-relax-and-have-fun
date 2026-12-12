@@ -27,7 +27,7 @@ Si prefieres prepararlo manualmente, sigue estos pasos:
 1. **Obtener el tema aleatorio**:
    - Genera una palabra al azar usando cualquier generador (por ejemplo [PalabrasAleatorias](https://palabrasaleatorias.com/) o similar).
 2. **Obtener la paleta de colores**:
-   - Entra en [https://lospec.com/palette-list/random](https://lospec.com/palette-list/random) y anota el nombre de la paleta, su autor, su URL y los códigos HEX de los colores.
+   - Entra en [https://lospec.com/palette-list/random](https://lospec.com/palette-list/random) y anota el nombre de la paleta, su creador (quien la publicó en Lospec), su URL y los códigos HEX de los colores.
 3. **Crear la carpeta y el archivo de la semana**:
    - Estructura de carpetas: `PixelArt/<AÑO>/w<Nº_SEMANA>/`
      *Ejemplo:* `PixelArt/2026/w42/`
@@ -45,7 +45,7 @@ Copia y pega este contenido en el `challenge.md` de la semana correspondiente:
 - **💡 Tema:** **[PALABRA_ALEATORIA]**
 - **📏 Tamaño:** 32 × 32 píxeles
 - **🎨 Paleta:** [[Nombre de la Paleta]](https://lospec.com/palette-list/[slug-paleta]) ([Nº] colores)
-  - Autor de la paleta: [Nombre del creador en Lospec]
+  - Creador de la paleta: [Nombre del creador en Lospec]
   - Colores (HEX): `#HEX1`, `#HEX2`, `#HEX3`, `#HEX4`...
 
 ---
@@ -68,7 +68,7 @@ Las obras de los participantes se irán enlazando aquí conforme se añadan medi
 
 ---
 
-## 🚀 Cómo Participar y Subir tu Dibujo
+## 🚀 Cómo Participar y Subir tu Obra
 
 Para unirte al reto de la semana en curso:
 
@@ -115,7 +115,7 @@ tu_usuario/
 ```
 
 ### 4. Compruébalo en local (opcional)
-Antes de abrir la Pull Request puedes ver cómo quedará la galería con tu dibujo. Solo necesitas Python 3; desde la carpeta del repositorio:
+Antes de abrir la Pull Request puedes ver cómo quedará la galería con tu obra. Solo necesitas Python 3; desde la carpeta del repositorio:
 
 ```bash
 python3 scripts/preview.py
@@ -129,7 +129,7 @@ Se abre la galería en tu navegador (`http://localhost:8000/`), igual que la web
 1. Crea una nueva rama en git (ej. `git checkout -b w42-tu-usuario`).
 2. Añade tu carpeta con tus archivos.
 3. Haz push a tu fork o al repositorio.
-4. Abre una **Pull Request** con un título descriptivo (ej: `W42 - Participación de tu_usuario`).
+4. Abre una **Pull Request** con un título descriptivo (ej: `W42 - Obra de tu_usuario`).
 5. Se revisará automáticamente que la galería entienda tus archivos (por ejemplo, que cada archivo fuente tenga su imagen). Si algo falla, verás el motivo en la propia PR.
 6. ¡Una vez revisada y aprobada, tu obra aparecerá automáticamente en la galería web!
 

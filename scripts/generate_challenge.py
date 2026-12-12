@@ -87,7 +87,7 @@ class Palette:
     name: str
     slug: str
     url: str
-    author: str
+    creator: str
     colors: tuple[str, ...]
 
 
@@ -194,7 +194,7 @@ def fetch_lospec_palette(
 
             payload = json.loads(body.decode("utf-8"))
             name = str(payload.get("name") or "").strip()
-            author = str(payload.get("author") or "").strip()
+            creator = str(payload.get("author") or "").strip()
             colors = _normalize_colors(payload.get("colors"))
             if not name or not colors:
                 raise RuntimeError(f"Paleta inválida en Lospec ({resolved_slug}): falta nombre o colores.")
@@ -203,7 +203,7 @@ def fetch_lospec_palette(
                 name=name,
                 slug=resolved_slug,
                 url=palette_url,
-                author=author,
+                creator=creator,
                 colors=colors,
             )
         except Exception as err:
@@ -357,8 +357,8 @@ def render_challenge_md(info: WeekInfo, theme: str, palette: Palette) -> str:
         "- **📏 Tamaño:** 32 × 32 píxeles",
         f"- **🎨 Paleta:** [{palette.name}]({palette.url}) ({count} {color_unit})",
     ]
-    if palette.author:
-        lines.append(f"  - Autor de la paleta: {palette.author}")
+    if palette.creator:
+        lines.append(f"  - Creador de la paleta: {palette.creator}")
     lines.extend([
         f"  - Colores (HEX): {hex_inline}",
         "  - Restricción: Utilizar únicamente los colores de la paleta asignada para la semana.",
