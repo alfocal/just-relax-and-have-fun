@@ -1,7 +1,11 @@
 name: Validar participaciones
 
+# En las Pull Requests y en cada push a main: los colaboradores pueden subir sus obras
+# directamente a main desde la página de subida de GitHub, y así el dueño se entera si algo se rompe
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read

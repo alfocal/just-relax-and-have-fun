@@ -1,10 +1,14 @@
+import contextlib
+import io
 import json
+import os
 import random
 import sys
 import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR / "scripts"))
@@ -94,10 +98,10 @@ class FetchLospecPaletteTests(unittest.TestCase):
         self.assertEqual(palette.name, "Homey Honey-12")
         self.assertEqual(palette.slug, "homey-honey-12")
         self.assertEqual(palette.url, "https://lospec.com/palette-list/homey-honey-12")
-        self.assertEqual(palette.author, "Qirlfriend")
+        self.assertEqual(palette.creator, "Qirlfriend")
         self.assertEqual(palette.colors, ("#291e1a", "#5a3428", "#a6652b"))
 
-    def test_retries_when_palette_was_already_used_or_invalid_and_handles_missing_author(self):
+    def test_retries_when_palette_was_already_used_or_invalid_and_handles_missing_creator(self):
         http_get = _make_http_stub(
             random_slugs=["used-one", "broken-one", "fresh-one"],
             redirect_prefix="https://lospec.com/palette-list/",
@@ -114,7 +118,7 @@ class FetchLospecPaletteTests(unittest.TestCase):
         )
 
         self.assertEqual(palette.slug, "fresh-one")
-        self.assertEqual(palette.author, "")
+        self.assertEqual(palette.creator, "")
         self.assertEqual(palette.colors, ("#aabbcc", "#010203"))
 
     def test_accepts_explicit_slug_or_url_and_fails_clearly_when_attempts_exhausted(self):
@@ -184,6 +188,9 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             self.assertEqual(parsed["palette"]["name"], "Ink and Cream")
             self.assertEqual(parsed["palette"]["url"], "https://lospec.com/palette-list/ink-and-cream")
             self.assertEqual(parsed["palette"]["colors"], ["#021a21", "#e8dcd7"])
+            md_text = expected_md.read_text(encoding="utf-8")
+            self.assertIn("  - Creador de la paleta: LNS\n", md_text)
+            self.assertNotIn("Autor de la paleta", md_text)
 
             # palette.pal debe tener formato JASC-PAL con CRLF exacto
             raw_pal = expected_pal.read_bytes()
@@ -246,7 +253,7 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             self.assertEqual(result.palette.slug, "nueva")
             md_text = result.challenge_path.read_text(encoding="utf-8")
             self.assertIn("(1 color)", md_text)
-            self.assertNotIn("Autor de la paleta:", md_text)
+            self.assertNotIn("Creador de la paleta:", md_text)
 
     def test_respects_manual_overrides_and_dry_run_without_writing_files(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -304,6 +311,277 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
         self.assertGreaterEqual(len(words), 100)
         lowered = [w.lower() for w in words]
         self.assertEqual(len(lowered), len(set(lowered)))
+
+
+def write_bank(root: Path, *, temas=(), paletas=()) -> None:
+    """Banco de retos en `banco/retos.json`: entradas (texto o slug, usuario, issue)."""
+    bank_dir = root / "banco"
+    bank_dir.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "temas": [{"tema": t, "propuesto_por": u, "issue": n} for t, u, n in temas],
+        "paletas": [{"paleta": s, "propuesto_por": u, "issue": n} for s, u, n in paletas],
+    }
+    (bank_dir / "retos.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+
+def write_challenge(root: Path, year: int, week: int, theme: str, palette_slug: str) -> None:
+    week_dir = root / "PixelArt" / str(year) / f"w{week:02d}"
+    week_dir.mkdir(parents=True)
+    (week_dir / "challenge.md").write_text(
+        f"# 🏆 Reto Pixel Art - Semana {week} ({year})\n"
+        f"- **💡 Tema:** **{theme}**\n"
+        f"- **🎨 Paleta:** [{palette_slug}](https://lospec.com/palette-list/{palette_slug}) (1 color)\n"
+        "  - Colores (HEX): `#000000`\n",
+        encoding="utf-8",
+    )
+
+
+LOSPEC_PALETTES = {
+    "banco-pal": {"name": "Banco Pal", "author": "Ana Lospec", "colors": ["112233"]},
+    "otra-banco": {"name": "Otra Banco", "author": "", "colors": ["445566"]},
+    "azar-pal": {"name": "Azar Pal", "author": "", "colors": ["778899"]},
+}
+
+
+class BankDrawTests(unittest.TestCase):
+    """El sorteo saca primero del Banco de retos: Tema y Paleta por separado, sin repetir."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def generate(self, *, seed=0, word_response=("farol",), random_slugs=("azar-pal",), **kwargs):
+        http_get = _make_http_stub(
+            word_response=list(word_response),
+            random_slugs=random_slugs,
+            palettes=LOSPEC_PALETTES,
+        )
+        return generate_challenge.create_weekly_challenge(
+            self.root, date(2026, 12, 14), http_get=http_get, rng=random.Random(seed), **kwargs
+        )
+
+    def test_theme_comes_from_the_bank_and_the_challenge_mentions_who_proposed_it(self):
+        write_bank(self.root, temas=[("Brújula", "ana", 12)])
+
+        result = self.generate()
+
+        self.assertEqual(result.theme, "Brújula")
+        md_text = result.challenge_path.read_text(encoding="utf-8")
+        self.assertIn("- **💡 Tema:** **Brújula**\n  - Propuesto por @ana\n", md_text)
+        parsed = build_gallery.parse_challenge_md(str(result.challenge_path))
+        self.assertEqual(parsed["theme"], "Brújula")
+        self.assertEqual(parsed["proposedBy"], {"theme": "ana", "palette": None})
+
+    def test_palette_comes_from_the_bank_on_its_own_while_the_theme_stays_random(self):
+        write_bank(self.root, paletas=[("banco-pal", "bea", 13)])
+
+        result = self.generate()
+
+        self.assertEqual(result.theme, "Farol")
+        self.assertEqual(result.palette.slug, "banco-pal")
+        md_text = result.challenge_path.read_text(encoding="utf-8")
+        self.assertIn(
+            "- **🎨 Paleta:** [Banco Pal](https://lospec.com/palette-list/banco-pal) (1 color)\n"
+            "  - Propuesta por @bea\n"
+            "  - Creador de la paleta: Ana Lospec\n",
+            md_text,
+        )
+        self.assertNotIn("Propuesto por", md_text)
+        parsed = build_gallery.parse_challenge_md(str(result.challenge_path))
+        self.assertEqual(parsed["proposedBy"], {"theme": None, "palette": "bea"})
+        self.assertEqual(parsed["palette"]["creator"], "Ana Lospec")
+
+    def test_bank_entries_already_used_in_a_challenge_never_come_out_again(self):
+        # «  BRUJULA » ya salió como «Brújula»: comparar Temas ignora tildes, mayúsculas y espacios
+        write_challenge(self.root, 2026, 50, "Brújula", "banco-pal")
+        write_bank(
+            self.root,
+            temas=[("  BRUJULA ", "ana", 12), ("Estación  espacial", "carla", 14)],
+            paletas=[("https://lospec.com/palette-list/Banco-Pal", "bea", 13), ("otra-banco", "dani", 15)],
+        )
+
+        for seed in range(8):
+            with self.subTest(seed=seed):
+                result = self.generate(seed=seed, dry_run=True)
+                self.assertEqual(result.theme, "Estación  espacial")
+                self.assertEqual(result.palette.slug, "otra-banco")
+                self.assertIn("  - Propuesto por @carla\n", result.markdown)
+                self.assertIn("  - Propuesta por @dani\n", result.markdown)
+
+    def test_with_the_bank_exhausted_the_draw_is_random_as_always_and_mentions_nobody(self):
+        write_challenge(self.root, 2026, 49, "Brújula", "banco-pal")
+        write_bank(self.root, temas=[("brújula", "ana", 12)], paletas=[("banco-pal", "bea", 13)])
+
+        result = self.generate(random_slugs=("banco-pal", "azar-pal"))
+
+        self.assertEqual(result.theme, "Farol")
+        self.assertEqual(result.palette.slug, "azar-pal")
+        self.assertNotIn("ropuest", result.challenge_path.read_text(encoding="utf-8"))
+
+    def test_an_empty_bank_file_draws_at_random(self):
+        write_bank(self.root)
+
+        result = self.generate()
+
+        self.assertEqual((result.theme, result.palette.slug), ("Farol", "azar-pal"))
+        self.assertNotIn("ropuest", result.markdown)
+
+    def test_a_bank_palette_gone_from_lospec_gives_way_to_the_next_one(self):
+        write_bank(self.root, paletas=[("borrada", "eva", 16), ("banco-pal", "bea", 13)])
+
+        for seed in range(4):
+            with self.subTest(seed=seed):
+                result = self.generate(seed=seed, dry_run=True)
+                self.assertEqual(result.palette.slug, "banco-pal")
+                self.assertIn("  - Propuesta por @bea\n", result.markdown)
+
+    def test_manual_theme_and_palette_win_over_the_bank(self):
+        write_bank(self.root, temas=[("Brújula", "ana", 12)], paletas=[("banco-pal", "bea", 13)])
+
+        result = self.generate(theme="Faro", palette_slug="azar-pal")
+
+        self.assertEqual((result.theme, result.palette.slug), ("Faro", "azar-pal"))
+        self.assertNotIn("ropuest", result.challenge_path.read_text(encoding="utf-8"))
+
+    def test_a_manual_theme_still_lets_the_palette_come_from_the_bank(self):
+        write_bank(self.root, temas=[("Brújula", "ana", 12)], paletas=[("banco-pal", "bea", 13)])
+
+        result = self.generate(theme="Faro")
+
+        self.assertEqual((result.theme, result.palette.slug), ("Faro", "banco-pal"))
+        self.assertNotIn("Propuesto por", result.markdown)
+        self.assertIn("  - Propuesta por @bea\n", result.markdown)
+
+
+def read_github_output(path: Path) -> dict:
+    """Lee un archivo GITHUB_OUTPUT con `clave=valor` y `clave<<DELIMITADOR ... DELIMITADOR`."""
+    outputs = {}
+    lines = path.read_text(encoding="utf-8").split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if not line:
+            continue
+        if "<<" in line and ("=" not in line or line.index("<<") < line.index("=")):
+            key, delimiter = line.split("<<", 1)
+            value_lines = []
+            while lines[i] != delimiter:
+                value_lines.append(lines[i])
+                i += 1
+            i += 1
+            outputs[key] = "\n".join(value_lines)
+        else:
+            key, value = line.split("=", 1)
+            outputs[key] = value
+    return outputs
+
+
+class GithubOutputTests(unittest.TestCase):
+    """El generador deja en GITHUB_OUTPUT lo que necesita el workflow para publicar la Release."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.output_path = self.root / "github_output.txt"
+        self.output_path.touch()
+        patcher = mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output_path)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self._tmp.cleanup)
+
+    def run_generator(self, *args, http_get=None):
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = generate_challenge.main(["--root", str(self.root), *args], http_get=http_get)
+        self.assertEqual(code, 0)
+        return read_github_output(self.output_path)
+
+    def test_new_challenge_leaves_release_tag_title_notes_and_palette_asset(self):
+        http_get = _make_http_stub(
+            word_response=["farol"],
+            random_slugs=["ink-and-cream"],
+            palettes={"ink-and-cream": {"name": "Ink and Cream", "author": "LNS", "colors": ["021a21", "e8dcd7"]}},
+        )
+
+        outputs = self.run_generator("--date", "2026-12-16", http_get=http_get)
+
+        self.assertEqual(outputs["created"], "true")
+        self.assertEqual(outputs["release_tag"], "2026-w51")
+        self.assertEqual(outputs["release_title"], "Semana 51 (2026) — Farol")
+        self.assertEqual(outputs["release_asset"], "ink-and-cream.pal")
+        notes = outputs["release_notes"]
+        self.assertIn("14 Diciembre 2026 - 20 Diciembre 2026", notes)
+        self.assertIn("**Tema**: Farol", notes)
+        self.assertIn("32 × 32 px", notes)
+        self.assertIn("[Ink and Cream](https://lospec.com/palette-list/ink-and-cream) (2 colores)", notes)
+        self.assertIn("`#021a21`, `#e8dcd7`", notes)
+        self.assertIn("**Creador de la Paleta**: LNS", notes)
+        self.assertIn("ink-and-cream.pal", notes)
+        self.assertIn("https://alfocal.github.io/just-relax-and-have-fun/#/2026/w51", notes)
+        self.assertGreater(notes.count("\n"), 3, "Las notas deben conservar sus saltos de línea")
+
+    def test_existing_challenge_still_leaves_its_release_so_the_workflow_can_create_it_if_missing(self):
+        week_dir = self.root / "PixelArt" / "2026" / "w50"
+        week_dir.mkdir(parents=True)
+        (week_dir / "challenge.md").write_text(
+            "# 🏆 Reto Pixel Art - Semana 50 (2026)\n"
+            "\n"
+            "- **📅 Fechas:** 7 Diciembre 2026 - 13 Diciembre 2026\n"
+            "- **💡 Tema:** **Iglesia**\n"
+            "- **📏 Tamaño:** 32 × 32 píxeles\n"
+            "- **🎨 Paleta:** [Homey Honey-12](https://lospec.com/palette-list/homey-honey-12) (1 color)\n"
+            "  - Autor de la paleta: Qirlfriend\n"
+            "  - Colores (HEX): `#291e1a`\n",
+            encoding="utf-8",
+        )
+
+        def fail_if_called(*args, **kwargs):
+            raise AssertionError("No debería hacer peticiones HTTP si la semana ya existe")
+
+        outputs = self.run_generator("--date", "2026-12-07", http_get=fail_if_called)
+
+        self.assertEqual(outputs["created"], "false")
+        self.assertEqual(outputs["release_tag"], "2026-w50")
+        self.assertEqual(outputs["release_title"], "Semana 50 (2026) — Iglesia")
+        self.assertEqual(outputs["release_asset"], "homey-honey-12.pal")
+        self.assertIn("(1 color)", outputs["release_notes"])
+        self.assertIn("**Creador de la Paleta**: Qirlfriend", outputs["release_notes"])
+        self.assertIn("https://alfocal.github.io/just-relax-and-have-fun/#/2026/w50", outputs["release_notes"])
+
+    def test_release_notes_mention_who_proposed_the_theme_and_the_palette_from_the_bank(self):
+        write_bank(self.root, temas=[("Brújula", "ana", 12)], paletas=[("banco-pal", "bea", 13)])
+        http_get = _make_http_stub(palettes=LOSPEC_PALETTES)
+
+        outputs = self.run_generator("--date", "2026-12-16", http_get=http_get)
+
+        self.assertEqual(outputs["release_title"], "Semana 51 (2026) — Brújula")
+        notes = outputs["release_notes"]
+        self.assertIn("- **Tema**: Brújula, propuesto por @ana\n", notes)
+        self.assertIn(
+            "- **Paleta**: [Banco Pal](https://lospec.com/palette-list/banco-pal) (1 color), propuesta por @bea\n",
+            notes,
+        )
+
+    def test_release_notes_mention_nobody_when_the_draw_is_random(self):
+        http_get = _make_http_stub(word_response=["farol"], random_slugs=["azar-pal"], palettes=LOSPEC_PALETTES)
+
+        outputs = self.run_generator("--date", "2026-12-16", http_get=http_get)
+
+        self.assertNotIn("ropuest", outputs["release_notes"])
+
+    def test_dry_run_leaves_no_release(self):
+        http_get = _make_http_stub(
+            palettes={"resurrect-64": {"name": "Resurrect 64", "author": "Kerrie Lake", "colors": ["2e222f"]}},
+        )
+
+        outputs = self.run_generator(
+            "--date", "2026-12-16", "--theme", "Faro", "--palette", "resurrect-64", "--dry-run",
+            http_get=http_get,
+        )
+
+        self.assertEqual(outputs["created"], "false")
+        self.assertNotIn("release_tag", outputs)
 
 
 if __name__ == "__main__":

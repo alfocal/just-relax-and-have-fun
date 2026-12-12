@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 scripts/build_gallery.py
-Genera el índice `docs/data.json` a partir del contenido de `PixelArt/`.
+Genera el índice `docs/data.json` a partir del contenido de `PixelArt/`, y el feed
+Atom de los Retos (`docs/feed.xml`, ver `feed.py`).
 No duplica ningún archivo en el repositorio: apunta directamente a `PixelArt/...`.
 
 También revisa que la galería entienda las participaciones (archivos fuente sin
@@ -18,12 +19,15 @@ import subprocess
 import sys
 import time
 import unicodedata
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+
+import feed
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIXELART_DIR = os.path.join(ROOT_DIR, "PixelArt")
 DOCS_DIR = os.path.join(ROOT_DIR, "docs")
 DATA_FILE = os.path.join(DOCS_DIR, "data.json")
+FEED_FILE = os.path.join(DOCS_DIR, feed.FEED_FILENAME)
 
 IMAGE_EXTENSIONS = {".png", ".gif", ".jpg", ".jpeg", ".webp"}
 SOURCE_EXTENSIONS = {".aseprite", ".ase", ".psd", ".kra", ".clip", ".xcf"}
@@ -36,6 +40,8 @@ TIMELAPSE_RE = re.compile(r"[\s_\-@]*time-?lapse", re.IGNORECASE)
 DUPLICATE_DIR_RE = re.compile(r"\s(copia|copy)(\s\d+)?$", re.IGNORECASE)
 # Colores de la paleta, escritos entre comillas invertidas: `#2e222f`
 HEX_COLOR_RE = re.compile(r"`(#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))`")
+# Mención de la Propuesta del Banco de retos: "- Propuesto por @ana", "- Propuesta por @bea"
+PROPOSAL_RE = re.compile(r"^[-*]?\s*propuest([oa])\s+por\s+@?([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)\b", re.IGNORECASE)
 # Paleta descargable de cada semana, generada desde los colores de challenge.md
 PALETTE_FILENAME = "palette.pal"
 
@@ -54,8 +60,11 @@ def parse_challenge_md(filepath):
         "palette": {
             "name": "Lospec Random",
             "url": "https://lospec.com/palette-list/random",
+            "creator": None,
             "colors": []
-        }
+        },
+        # Quien hizo la Propuesta del Tema o de la Paleta, si salieron del Banco de retos
+        "proposedBy": {"theme": None, "palette": None},
     }
 
     if not os.path.exists(filepath):
@@ -68,8 +77,17 @@ def parse_challenge_md(filepath):
         print(f"Advertencia al leer {filepath}: {e}")
         return data
 
+    # Campo de primer nivel en el que estamos, para saber de qué es la mención «Propuesto por»
+    section = None
     for line in content.splitlines():
         line_str = line.strip()
+
+        proposal_m = PROPOSAL_RE.match(line_str)
+        if proposal_m:
+            # Sin campo claro, el género lo dice: «propuesto» (el Tema) o «propuesta» (la Paleta)
+            target = section or ("theme" if proposal_m.group(1).lower() == "o" else "palette")
+            data["proposedBy"][target] = proposal_m.group(2)
+            continue
 
         # Título: primer encabezado #
         if line_str.startswith("#") and data["title"] == "Reto Pixel Art":
@@ -82,10 +100,17 @@ def parse_challenge_md(filepath):
             continue
 
         key_part, val_part = line_str.split(":", 1)
-        # Solo letras: "- **💡 Tema" -> "tema", "- Autor de la paleta" -> "autordelapaleta"
+        # Solo letras: "- **💡 Tema" -> "tema", "- Creador de la paleta" -> "creadordelapaleta"
         key = re.sub(r"[\W\d_]+", "", key_part.lower())
+        if line.startswith("-"):
+            section = "theme" if key.startswith("tema") else "palette" if key.startswith("paleta") else None
 
-        if key.startswith("tema"):
+        # "Autor de la paleta" es la forma antigua: los challenge.md pasados no se reescriben
+        if key.startswith(("creadordelapaleta", "autordelapaleta")):
+            val = val_part.replace("*", "").strip()
+            if val:
+                data["palette"]["creator"] = val
+        elif key.startswith("tema"):
             val = val_part.replace("*", "").strip()
             if val:
                 data["theme"] = val
@@ -142,10 +167,13 @@ def sync_palette_file(week_path, rel_dir, palette):
             f.write(expected)
         report("aviso", path, "Paleta generada desde challenge.md: se guardará sola en el repositorio al llegar a main.")
 
-    # Se descarga con el nombre de la paleta: "N (L) ES" -> n-l-es.pal
-    ascii_name = unicodedata.normalize("NFKD", palette["name"]).encode("ascii", "ignore").decode()
+    return {"filename": palette_download_name(palette["name"]), "path": f"{rel_dir}/{PALETTE_FILENAME}"}
+
+def palette_download_name(palette_name):
+    """Nombre con el que se descarga el .pal (galería y Release): "N (L) ES" -> n-l-es.pal"""
+    ascii_name = unicodedata.normalize("NFKD", palette_name).encode("ascii", "ignore").decode()
     slug = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-") or "paleta"
-    return {"filename": f"{slug}.pal", "path": f"{rel_dir}/{PALETTE_FILENAME}"}
+    return f"{slug}.pal"
 
 def image_size(filepath):
     """Devuelve (ancho, alto) de un PNG o GIF, o None si no se puede leer."""
@@ -338,18 +366,36 @@ def build_submission(author, author_path, rel_dir, arrivals):
         "artworks": list(artworks.values())
     }
 
+def iso_week_exists(year, week_num):
+    try:
+        date.fromisocalendar(int(year), week_num, 1)
+        return True
+    except ValueError:
+        return False
+
+def check_bank():
+    """Da error si el Banco de retos está mal formado: el sorteo del lunes no podría leerlo."""
+    import bank  # aquí y no arriba: bank.py importa este módulo para leer los challenge.md
+    try:
+        bank.load_bank(ROOT_DIR)
+    except bank.BankError as err:
+        report("error", str(err.path), f"Banco de retos mal formado: {err.reason}")
+
 def build_gallery():
-    """Genera docs/data.json y devuelve el número de errores encontrados."""
+    """Genera docs/data.json y docs/feed.xml, y devuelve el número de errores encontrados."""
     print("🎨 Construyendo índice de la galería Pixel Art...")
     os.makedirs(DOCS_DIR, exist_ok=True)
 
     challenges = []
+    # Retos del feed: solo las semanas con challenge.md, de más nueva a más antigua
+    feed_challenges = []
 
     if not os.path.exists(PIXELART_DIR):
         print(f"No se encontró el directorio {PIXELART_DIR}")
         return 0
 
     arrivals = git_arrivals()
+    check_bank()
 
     # Buscar años en PixelArt (carpetas numéricas)
     years = sorted([d for d in os.listdir(PIXELART_DIR) if os.path.isdir(os.path.join(PIXELART_DIR, d)) and d.isdigit()], reverse=True)
@@ -376,6 +422,7 @@ def build_gallery():
                 "theme": meta.get("theme") or "Tema semanal",
                 "dates": meta.get("dates") or "",
                 "palette": meta.get("palette"),
+                "proposedBy": meta["proposedBy"],
                 "submissions": []
             }
 
@@ -396,9 +443,15 @@ def build_gallery():
                     challenge_entry["submissions"].append(submission)
 
             challenges.append(challenge_entry)
+            if os.path.exists(challenge_md) and iso_week_exists(year, week_num):
+                feed_challenges.append({
+                    **challenge_entry,
+                    "arrivedAt": arrivals.get(f"PixelArt/{year}/{week}/challenge.md"),
+                })
 
+    now = datetime.now(timezone.utc)
     gallery_data = {
-        "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "totalChallenges": len(challenges),
         "totalSubmissions": sum(len(c["submissions"]) for c in challenges),
         "totalArtworks": sum(len(s["artworks"]) for c in challenges for s in c["submissions"]),
@@ -408,12 +461,16 @@ def build_gallery():
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(gallery_data, f, indent=2, ensure_ascii=False)
 
+    with open(FEED_FILE, "w", encoding="utf-8") as f:
+        f.write(feed.render_feed(feed_challenges, now=now))
+
     nojekyll_path = os.path.join(DOCS_DIR, ".nojekyll")
     if not os.path.exists(nojekyll_path):
         with open(nojekyll_path, "w", encoding="utf-8") as f:
             f.write("# NoJekyll\n")
 
     print(f"✅ Índice generado en {DATA_FILE}")
+    print(f"📡 Feed de los Retos generado en {FEED_FILE}")
     print(f"📊 Estadísticas: {gallery_data['totalChallenges']} retos, {gallery_data['totalArtworks']} obras.")
 
     print_problems()

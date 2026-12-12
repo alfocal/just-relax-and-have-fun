@@ -3,7 +3,7 @@
    ========================================================================== */
 
 :root,
-[data-theme="dark"] {
+[data-appearance="dark"] {
   --bg-dark: #0f111a;
   --bg-card: #181b2a;
   --bg-card-hover: #1f2337;
@@ -32,8 +32,8 @@
   --shadow-retro-hover: 1px 1px 0px #000;
 }
 
-/* Modo Claro / Light Theme */
-[data-theme="light"] {
+/* Apariencia Clara */
+[data-appearance="light"] {
   --bg-dark: #eef2f6;
   --bg-card: #ffffff;
   --bg-card-hover: #f8fafc;
@@ -59,7 +59,7 @@
 }
 
 /* Game Boy DMG Classic */
-[data-theme="gameboy"] {
+[data-appearance="gameboy"] {
   --bg-dark: #8b956d;
   --bg-card: #9bbc0f;
   --bg-card-hover: #a4c712;
@@ -86,7 +86,7 @@
 }
 
 /* PICO-8 Fantasy Console */
-[data-theme="pico8"] {
+[data-appearance="pico8"] {
   --bg-dark: #000000;
   --bg-card: #1d2b53;
   --bg-card-hover: #29adff;
@@ -112,7 +112,7 @@
 }
 
 /* Cyberpunk Neon */
-[data-theme="cyberpunk"] {
+[data-appearance="cyberpunk"] {
   --bg-dark: #120726;
   --bg-card: #1e0d3d;
   --bg-card-hover: #2b1357;
@@ -228,19 +228,19 @@ body::before {
   flex-wrap: wrap;
 }
 
-.theme-picker {
+.appearance-picker {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
 
-.theme-picker-label {
+.appearance-picker-label {
   font-family: var(--font-pixel);
   font-size: 0.65rem;
   color: var(--text-muted);
 }
 
-.theme-select {
+.appearance-select {
   padding: 0.45rem 0.65rem;
   font-size: 0.7rem;
   font-family: var(--font-pixel);
@@ -405,6 +405,7 @@ body::before {
 .challenge-heading-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.85rem;
 }
 
@@ -447,6 +448,7 @@ body::before {
 .palette-info {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.6rem;
 }
 
@@ -457,6 +459,22 @@ body::before {
 }
 
 .palette-link:hover {
+  text-decoration: underline;
+}
+
+.palette-creator,
+.proposal-mention {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Quien hizo la Propuesta del Banco de retos: enlace a su perfil de GitHub */
+.proposal-mention a {
+  color: var(--color-cyan);
+  text-decoration: none;
+}
+
+.proposal-mention a:hover {
   text-decoration: underline;
 }
 
@@ -888,6 +906,124 @@ body.modal-open {
   .modal-info-panel {
     border-left: none;
     border-top: 1px solid var(--border-color);
+  }
+}
+
+/* Botón «Participa» de cada semana, junto a las fechas */
+.challenge-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.btn-participate {
+  background: var(--color-green);
+  color: var(--text-on-cyan);
+}
+
+/* Hoja de participación (<dialog> nativo: Escape y el foco los gestiona el navegador) */
+.participation-sheet {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 2px solid var(--border-bright);
+  box-shadow: 8px 8px 0px #000;
+  border-radius: 6px;
+  padding: 0;
+  /* El reset de márgenes de «*» quita el centrado del <dialog>: se devuelve aquí */
+  margin: auto;
+  width: min(100% - 1.5rem, 30rem);
+  max-height: calc(100% - 1.5rem);
+}
+
+.participation-sheet::backdrop {
+  background: rgba(5, 6, 10, 0.75);
+}
+
+.participation-body {
+  position: relative;
+  padding: 1.5rem;
+  font-family: var(--font-body);
+}
+
+.participation-body p {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+}
+
+.participation-title {
+  font-family: var(--font-pixel);
+  font-size: 0.95rem;
+  color: var(--color-cyan);
+  margin: 0 2.5rem 1rem 0;
+  line-height: 1.4;
+}
+
+.participation-hint {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+}
+
+.participation-body input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 0.65rem 1rem;
+  border-radius: 4px;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  outline: none;
+  margin-bottom: 0.4rem;
+}
+
+.participation-body input:focus {
+  border-color: var(--color-cyan);
+}
+
+.participation-body input[aria-invalid="true"] {
+  border-color: var(--color-pink);
+}
+
+.participation-body .participation-status {
+  font-size: 0.85rem;
+}
+
+.participation-body .participation-status.error {
+  color: var(--color-pink);
+}
+
+.participation-body .participation-help {
+  font-size: 0.85rem;
+  margin: 0.75rem 0 0;
+}
+
+.participation-body .participation-issue {
+  margin-top: 1.25rem;
+}
+
+.participation-body .participation-guide {
+  font-size: 0.9rem;
+  margin: 1.25rem 0 0;
+}
+
+.participation-guide a {
+  color: var(--color-cyan);
+}
+
+/* En el móvil la hoja sube desde abajo, a lo ancho de la pantalla */
+@media (max-width: 768px) {
+  .participation-sheet {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 12px 12px 0 0;
+    border-bottom: none;
+    box-shadow: none;
+  }
+
+  .participation-body {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 }
 

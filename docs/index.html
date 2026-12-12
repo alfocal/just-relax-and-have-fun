@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-appearance="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Just Relax and Have Fun - Pixel Art Gallery</title>
   <meta name="description" content="Galería de retos semanales de pixel art entre amigos.">
+  <!-- Aviso semanal: feed Atom con un Reto por entrada (lo genera scripts/build_gallery.py) -->
+  <link rel="alternate" type="application/atom+xml" title="Just Relax and Have Fun — Retos semanales" href="feed.xml">
   <!-- Favicon e iconos: paleta de pintor en pixel art de 32×32 (SVG; PNG para navegadores sin SVG y para iOS) -->
   <link rel="icon" href="favicon.png" sizes="512x512" type="image/png">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <!-- PWA: se puede instalar en el móvil o el escritorio. app.js cambia theme-color con el tema elegido -->
+  <!-- PWA: se puede instalar en el móvil o el escritorio. app.js cambia theme-color con la Apariencia elegida -->
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f111a">
   <meta name="apple-mobile-web-app-title" content="Just Relax">
@@ -17,6 +19,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Aplica la Apariencia guardada antes de pintar la página. Migra la clave antigua
+    // («pixelart_theme», de cuando las Apariencias se llamaban «temas») para conservar la elección.
+    (function () {
+      try {
+        var appearance = localStorage.getItem('pixelart_appearance');
+        var legacy = localStorage.getItem('pixelart_theme');
+        if (!appearance && legacy) {
+          appearance = legacy;
+          localStorage.setItem('pixelart_appearance', appearance);
+        }
+        if (legacy !== null) localStorage.removeItem('pixelart_theme');
+        if (appearance) document.documentElement.setAttribute('data-appearance', appearance);
+      } catch (e) {
+        // Sin localStorage (modo privado estricto): se queda la Apariencia por defecto
+      }
+    })();
+  </script>
 </head>
 <body>
   <div class="page-wrapper">
@@ -29,9 +49,9 @@
           <p class="subtitle">Desafíos semanales de Pixel Art.</p>
         </div>
         <div class="header-links">
-          <div class="theme-picker">
-            <label for="theme-select" class="theme-picker-label">🎨 Tema:</label>
-            <select id="theme-select" class="retro-select theme-select" title="Cambiar tema visual de la página">
+          <div class="appearance-picker">
+            <label for="appearance-select" class="appearance-picker-label">🎨 Apariencia:</label>
+            <select id="appearance-select" class="retro-select appearance-select" title="Cambiar la Apariencia de la página">
               <option value="dark">🌙 Oscuro</option>
               <option value="light">☀️ Claro</option>
               <option value="gameboy">📟 Game Boy</option>
@@ -47,6 +67,9 @@
           </a>
           <a href="https://github.com/alfocal/just-relax-and-have-fun/blob/main/PixelArt/README.md" class="retro-btn btn-secondary" target="_blank" rel="noopener">
             📜 Reglas
+          </a>
+          <a href="feed.xml" class="retro-btn btn-secondary" type="application/atom+xml" title="Suscríbete al feed para recibir cada Reto en tu lector">
+            📡 Feed
           </a>
         </div>
       </div>
@@ -174,6 +197,26 @@
       </div>
     </div>
   </div>
+
+  <!-- Hoja de participación: la abre el botón «Participa» de cada semana (app.js) -->
+  <dialog id="participation-sheet" class="participation-sheet" aria-labelledby="participation-title">
+    <div class="participation-body">
+      <button type="button" class="modal-close" id="participation-close" aria-label="Cerrar">&times;</button>
+      <h2 class="participation-title" id="participation-title">Participa</h2>
+      <p id="participation-week">Subirás tu obra a la carpeta de la semana.</p>
+      <form id="participation-form" novalidate>
+        <label for="participation-folder" class="control-label">Tu carpeta <span class="participation-hint">(normalmente, tu usuario de GitHub)</span></label>
+        <input id="participation-folder" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore
+          placeholder="tu-carpeta" aria-describedby="participation-status">
+        <p class="participation-status" id="participation-status" aria-live="polite">Se guarda en este navegador para la próxima vez.</p>
+        <a class="retro-btn" id="participation-upload" href="#" target="_blank" rel="noopener">⬆️ Subir archivos en GitHub</a>
+        <p class="participation-help">Arrastra allí tu imagen, tu <code>.aseprite</code> y tu timelapse, y confirma el commit.</p>
+        <a class="retro-btn participation-issue" id="participation-issue" href="#" target="_blank" rel="noopener">📱 Participar por issue</a>
+        <p class="participation-help">Más cómodo desde el móvil o el iPad: rellena un formulario con la imagen adjunta y un bot la publica. Solo para colaboradores.</p>
+      </form>
+      <p class="participation-guide"><a href="https://github.com/alfocal/just-relax-and-have-fun/blob/main/PixelArt/README.md#-cómo-participar-y-subir-tu-obra" target="_blank" rel="noopener">📜 ¿Primera vez? Lee cómo participar</a></p>
+    </div>
+  </dialog>
 
   <script src="app.js"></script>
 </body>

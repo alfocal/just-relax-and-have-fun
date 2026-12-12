@@ -1,0 +1,39 @@
+name: Proponer Tema o Paleta
+description: Propón un Tema o una Paleta de Lospec para el Banco de retos. Si se acepta, saldrá algún lunes en un Reto con tu nombre.
+title: "Propuesta para el Banco: "
+labels: [banco]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cada lunes, el Tema y la Paleta del Reto salen primero del **Banco de retos** (por separado y al azar entre lo que aún no ha salido) y, si no queda nada, al azar. Cuando el dueño del repositorio acepte tu Propuesta, el bot la añadirá al Banco y cerrará esta issue; el Reto que la use dirá «propuesto por @tú».
+
+        - **Tema**: una palabra en español (o dos, si van juntas) que sirva de punto de partida para dibujar.
+        - **Paleta**: tiene que estar publicada en [Lospec](https://lospec.com/palette-list). Pega su enlace o su slug (lo que va después de `palette-list/`). Vale también una paleta tuya, si la publicas allí.
+
+        No se aceptan Temas ni Paletas que ya hayan salido en un Reto o que ya estén en el Banco.
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      description: ¿Qué propones?
+      options:
+        - Tema
+        - Paleta
+    validations:
+      required: true
+  - type: input
+    id: propuesta
+    attributes:
+      label: Propuesta
+      description: El Tema, o el enlace o el slug de la Paleta en Lospec.
+      placeholder: "Brújula · https://lospec.com/palette-list/resurrect-64 · resurrect-64"
+    validations:
+      required: true
+  - type: textarea
+    id: por-que
+    attributes:
+      label: Por qué te gusta
+      description: Opcional. Convence a quien revisa la Propuesta.
+    validations:
+      required: false

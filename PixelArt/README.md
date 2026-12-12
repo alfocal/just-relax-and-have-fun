@@ -12,22 +12,36 @@ Cada semana se publicará un nuevo desafío con las siguientes condiciones fijas
 | Parámetro | Regla |
 | :--- | :--- |
 | **📏 Tamaño del lienzo** | Exactamente **32 × 32 píxeles** (¡la magia de la baja resolución!). |
-| **🎲 Tema** | **Una palabra al azar** elegida como tema central del reto. |
-| **🎨 Paleta de color** | **Una paleta aleatoria** obtenida de [Lospec Random Palette](https://lospec.com/palette-list/random). *(Solo se pueden usar los colores de dicha paleta)*. |
+| **🎲 Tema** | **Una palabra** que sale **del Banco de retos o al azar**, como tema central del reto. |
+| **🎨 Paleta de color** | **Una paleta de [Lospec](https://lospec.com/palette-list)** que sale **del Banco de retos o al azar** ([Lospec Random Palette](https://lospec.com/palette-list/random)). *(Solo se pueden usar los colores de dicha paleta)*. |
 | **📅 Frecuencia** | Reto semanal (renovado cada semana). |
 
 ---
 
 ## 🛠️ Cómo Generar el Reto de una Nueva Semana
 
-Cada lunes por la mañana (07:13 UTC) el repositorio publica automáticamente el reto de la semana mediante GitHub Actions (`.github/workflows/weekly-challenge.yml`): elige una palabra en español y una paleta aleatoria de Lospec sin repetir anteriores, crea `PixelArt/<AÑO>/w<Nº_SEMANA>/challenge.md` junto a su `palette.pal` y actualiza la galería web. También puede lanzarse a mano desde la pestaña **Actions** (*Publicar reto semanal*) o en local con `python3 scripts/generate_challenge.py`.
+Cada lunes por la mañana (07:13 UTC) el repositorio publica automáticamente el reto de la semana mediante GitHub Actions (`.github/workflows/weekly-challenge.yml`): elige el Tema y la Paleta **del Banco de retos o al azar** (cada uno por separado: primero, al azar entre las Propuestas del Banco que aún no han salido en ningún Reto; si no queda ninguna, una palabra en español y una paleta aleatoria de Lospec sin repetir anteriores), crea `PixelArt/<AÑO>/w<Nº_SEMANA>/challenge.md` junto a su `palette.pal` y actualiza la galería web. Después publica la **Release** de la semana en GitHub (`2026-w51`, «Semana 51 (2026) — Tema»), parte del **Aviso semanal**: lleva las fechas, el Tema, la Paleta con sus colores y su Creador, quién propuso el Tema o la Paleta si salieron del Banco, el enlace a la semana en la galería y el `.pal` adjunto para importarlo en tu editor. Para recibirla, pulsa **Watch → Custom → Releases** en el repositorio. También puede lanzarse a mano desde la pestaña **Actions** (*Publicar reto semanal*) o en local con `python3 scripts/generate_challenge.py`.
+
+El **Banco de retos** está en [`banco/retos.json`](../banco/retos.json): dos listas, `temas` (`{"tema": "Brújula", "propuesto_por": "usuario", "issue": 12}`) y `paletas` (`{"paleta": "slug-de-lospec", "propuesto_por": "usuario", "issue": 13}`). Cuando un Reto usa una de sus Propuestas, su ficha, la galería, la Release y el feed dicen «propuesto por @usuario» (el Tema) o «propuesta por @usuario» (la Paleta). Lo que ya salió no se borra del Banco: el sorteo lo reconoce en los `challenge.md` publicados y no lo repite. El Tema o la Paleta que se fuercen al lanzar el workflow a mano mandan sobre el Banco.
+
+### 💡 Proponer un Tema o una Paleta para el Banco
+
+Cualquiera puede proponer, aunque no sea colaborador del repositorio:
+
+1. Abre una issue con el formulario [**Proponer Tema o Paleta**](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=proponer-tema-o-paleta.yml).
+2. Elige el **Tipo** (Tema o Paleta) y escribe la **Propuesta**: el Tema (una palabra en español), o el enlace o el slug de la Paleta en [Lospec](https://lospec.com/palette-list) (lo que va después de `palette-list/`; si quieres proponer una paleta tuya, publícala antes allí). Si quieres, cuenta **por qué te gusta**.
+3. El dueño del repositorio la revisa y, si le gusta, le pone la etiqueta `aceptada`. Entonces el bot (`.github/workflows/aceptar-propuesta.yml`) comprueba que la Paleta existe en Lospec y que ni el Tema ni la Paleta han salido ya en un Reto ni están en el Banco:
+   - Si todo va bien, la añade a `banco/retos.json` con tu usuario y el número de la issue, te contesta y cierra la issue.
+   - Si no, te explica el motivo en la issue y quita la etiqueta. Puedes editar la issue y pedir que vuelvan a ponerla, o abrir otra Propuesta.
+
+La etiqueta `aceptada` solo cuenta si la pone alguien con permiso de escritura en el repositorio.
 
 Si prefieres prepararlo manualmente, sigue estos pasos:
 
 1. **Obtener el tema aleatorio**:
    - Genera una palabra al azar usando cualquier generador (por ejemplo [PalabrasAleatorias](https://palabrasaleatorias.com/) o similar).
 2. **Obtener la paleta de colores**:
-   - Entra en [https://lospec.com/palette-list/random](https://lospec.com/palette-list/random) y anota el nombre de la paleta, su autor, su URL y los códigos HEX de los colores.
+   - Entra en [https://lospec.com/palette-list/random](https://lospec.com/palette-list/random) y anota el nombre de la paleta, su creador (quien la publicó en Lospec), su URL y los códigos HEX de los colores.
 3. **Crear la carpeta y el archivo de la semana**:
    - Estructura de carpetas: `PixelArt/<AÑO>/w<Nº_SEMANA>/`
      *Ejemplo:* `PixelArt/2026/w42/`
@@ -43,9 +57,11 @@ Copia y pega este contenido en el `challenge.md` de la semana correspondiente:
 
 - **📅 Fechas:** [Fecha Inicio] - [Fecha Fin]
 - **💡 Tema:** **[PALABRA_ALEATORIA]**
+  - Propuesto por @[usuario]  ← solo si el Tema sale del Banco de retos
 - **📏 Tamaño:** 32 × 32 píxeles
 - **🎨 Paleta:** [[Nombre de la Paleta]](https://lospec.com/palette-list/[slug-paleta]) ([Nº] colores)
-  - Autor de la paleta: [Nombre del creador en Lospec]
+  - Propuesta por @[usuario]  ← solo si la Paleta sale del Banco de retos
+  - Creador de la paleta: [Nombre del creador en Lospec]
   - Colores (HEX): `#HEX1`, `#HEX2`, `#HEX3`, `#HEX4`...
 
 ---
@@ -68,12 +84,12 @@ Las obras de los participantes se irán enlazando aquí conforme se añadan medi
 
 ---
 
-## 🚀 Cómo Participar y Subir tu Dibujo
+## 🚀 Cómo Participar y Subir tu Obra
 
 Para unirte al reto de la semana en curso:
 
 ### 1. Prepara tu carpeta personal
-Dentro de la carpeta de la semana correspondiente (`PixelArt/<AÑO>/w<SEMANA>/`), crea una subcarpeta con tu nombre de usuario de GitHub:
+Dentro de la carpeta de la semana correspondiente (`PixelArt/<AÑO>/w<SEMANA>/`), crea una subcarpeta con tu nombre de usuario de GitHub (si subes desde la galería, la página de subida de GitHub la crea por ti; ver el [paso 5](#5-envía-tu-obra)):
 
 ```text
 PixelArt/
@@ -115,22 +131,48 @@ tu_usuario/
 ```
 
 ### 4. Compruébalo en local (opcional)
-Antes de abrir la Pull Request puedes ver cómo quedará la galería con tu dibujo. Solo necesitas Python 3; desde la carpeta del repositorio:
+Si trabajas con una copia del repositorio en tu ordenador, antes de enviarla puedes ver cómo quedará la galería con tu obra. Solo necesitas Python 3; desde la carpeta del repositorio:
 
 ```bash
 python3 scripts/preview.py
 ```
 
-Se abre la galería en tu navegador (`http://localhost:8000/`), igual que la web publicada. En la terminal verás si la revisión de la PR va a encontrar algún problema con tus archivos. Si cambias algo en tu carpeta, recarga la página. Para salir, pulsa `Ctrl+C`.
+Se abre la galería en tu navegador (`http://localhost:8000/`), igual que la web publicada. En la terminal verás si la revisión automática va a encontrar algún problema con tus archivos. Si cambias algo en tu carpeta, recarga la página. Para salir, pulsa `Ctrl+C`.
 
 ¿Quieres verlo en el móvil? Usa `python3 scripts/preview.py --movil` y abre en el móvil la dirección que aparece (tienen que estar en la misma wifi).
 
-### 5. Enviar mediante Pull Request
+### 5. Envía tu obra
+Hay tres vías. En todas se revisa automáticamente que la galería entienda tus archivos (por ejemplo, que cada archivo fuente tenga su imagen).
+
+**A. Desde la galería, con la página de subida de GitHub (sin Git)**
+1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), pulsa **✏️ Participa** en la semana del reto.
+2. Escribe tu carpeta de autor: normalmente tu usuario de GitHub (por ejemplo, `sgarcia` para sergiga). La galería la recuerda en tu navegador para la próxima vez.
+3. Pulsa **⬆️ Subir archivos en GitHub**. Se abre la página de subida del repositorio ya en `PixelArt/<AÑO>/w<SEMANA>/tu_carpeta/`, aunque la carpeta aún no exista.
+4. Arrastra tu imagen, tu `.aseprite` y tu timelapse, con los nombres que se explican arriba.
+5. Si eres colaborador del repositorio, deja marcado *Commit directly to the `main` branch* y confirma: tu obra aparecerá en la galería en cuanto se despliegue. Si no lo eres, GitHub te ofrecerá proponer el cambio en una Pull Request.
+
+Cada subida a `main` pasa la misma revisión que las Pull Requests. Si algo falla, el dueño del repositorio se entera y te ayudará a arreglarlo.
+
+**B. Por issue, con los archivos adjuntos (cómodo desde el móvil o el iPad)**
+
+Solo para colaboradores del repositorio. Una obra por issue: si tienes dos, abre dos.
+
+1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), pulsa **✏️ Participa** en la semana del reto, escribe tu carpeta y pulsa **📱 Participar por issue**. Se abre el formulario [*Participar con una Obra*](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=participar.yml) con la semana y tu carpeta ya rellenas.
+   - Si lo abres desde GitHub, la **semana** vacía es la actual (en España) y la **carpeta** vacía es tu usuario de GitHub en minúsculas. Para entregar tarde, escribe la semana del reto (`2026/w42`).
+2. Escribe el **nombre de tu obra** (por ejemplo, `gato`): así se llamarán tus archivos, aunque los adjuntos lleguen con otro nombre.
+3. Adjunta la **imagen** arrastrándola al campo (o con el botón de adjuntar en el móvil). Si también tienes la versión animada, añade su GIF en el mismo campo.
+4. Opcional: adjunta el **timelapse** (GIF) y tu **archivo fuente** comprimido en un `.zip` con un único archivo dentro (GitHub no admite `.aseprite` como adjunto; el bot lo descomprime).
+5. Envía la issue. Un bot coloca los archivos en tu carpeta (`gato.png`, `gato-timelapse.gif`, `gato.aseprite`), los revisa y los sube a `main`. Cuando termina, cierra la issue con el enlace a la semana en la galería, donde tu obra aparece en unos minutos.
+6. Si algo falla (una semana sin reto, un adjunto que no es una imagen, ya tienes una obra con ese nombre...), el bot te explica en la issue qué pasa y la deja abierta. Edita la issue para corregirlo y lo vuelve a intentar.
+
+Si no eres colaborador, el bot te explicará que pidas acceso o abras una Pull Request, y cerrará la issue.
+
+**C. Con una Pull Request**
 1. Crea una nueva rama en git (ej. `git checkout -b w42-tu-usuario`).
 2. Añade tu carpeta con tus archivos.
 3. Haz push a tu fork o al repositorio.
-4. Abre una **Pull Request** con un título descriptivo (ej: `W42 - Participación de tu_usuario`).
-5. Se revisará automáticamente que la galería entienda tus archivos (por ejemplo, que cada archivo fuente tenga su imagen). Si algo falla, verás el motivo en la propia PR.
+4. Abre una **Pull Request** con un título descriptivo (ej: `W42 - Obra de tu_usuario`).
+5. Si la revisión automática encuentra algún problema, verás el motivo en la propia PR.
 6. ¡Una vez revisada y aprobada, tu obra aparecerá automáticamente en la galería web!
 
 ---

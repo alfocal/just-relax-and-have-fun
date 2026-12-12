@@ -1,7 +1,9 @@
 name: Publicar reto semanal
 
 # Genera cada lunes PixelArt/<año>/w<semana>/challenge.md y palette.pal,
-# lo commitea en main y dispara deploy-pages.yml para actualizar GitHub Pages.
+# lo commitea en main, dispara deploy-pages.yml para actualizar GitHub Pages
+# y publica la GitHub Release de la semana (Aviso semanal) con el .pal adjunto.
+# Si el Reto ya existe pero le falta la Release, volver a lanzarlo la crea.
 on:
   schedule:
     # Todos los lunes a las 07:13 UTC (08:13 CET / 09:13 CEST en España; fuera de la hora en punto para evitar picos de cron)
@@ -36,6 +38,13 @@ jobs:
     outputs:
       created: ${{ steps.generate.outputs.created }}
       sha: ${{ steps.commit.outputs.sha }}
+      palette_path: ${{ steps.generate.outputs.palette_path }}
+      release_tag: ${{ steps.generate.outputs.release_tag }}
+      release_title: ${{ steps.generate.outputs.release_title }}
+      release_notes: ${{ steps.generate.outputs.release_notes }}
+      release_asset: ${{ steps.generate.outputs.release_asset }}
+      release_publish: ${{ steps.release_check.outputs.publish }}
+      release_sha: ${{ steps.release_check.outputs.sha }}
     steps:
       - name: Comprobar rama main
         run: |
@@ -99,6 +108,40 @@ jobs:
           git push origin HEAD:main
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # Decide si hay que publicar la Release y en qué commit: el recién subido o,
+      # si el Reto ya existía, el que añadió su challenge.md.
+      - name: Comprobar la Release de la semana
+        id: release_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CREATED: ${{ steps.generate.outputs.created }}
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+          CHALLENGE_PATH: ${{ steps.generate.outputs.challenge_path }}
+          TAG: ${{ steps.generate.outputs.release_tag }}
+        run: |
+          if [ -z "$TAG" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "La Release $TAG ya existe; no hay nada que publicar."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$CREATED" = "true" ]; then
+            sha="$COMMIT_SHA"
+          else
+            sha="$(git log --diff-filter=A --format=%H -- "$CHALLENGE_PATH" | tail -n 1)"
+          fi
+          if [ -z "$sha" ]; then
+            echo "::warning::No se encontró el commit de $CHALLENGE_PATH; no se publica la Release $TAG."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "La Release $TAG se publicará en $sha."
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   # Un push hecho con GITHUB_TOKEN no dispara on: push en deploy-pages.yml,
   # así que invocamos directamente el despliegue con el SHA recién subido.
   deploy:
@@ -111,3 +154,51 @@ jobs:
     uses: ./.github/workflows/deploy-pages.yml
     with:
       ref: ${{ needs.publish.outputs.sha }}
+
+  # Release de la semana, después del despliegue para que el enlace a la galería ya funcione.
+  # Si el Reto ya existía (respaldo), no hay despliegue y se publica igualmente.
+  release:
+    needs: [publish, deploy]
+    if: >-
+      always() &&
+      needs.publish.result == 'success' &&
+      needs.publish.outputs.release_publish == 'true' &&
+      (needs.deploy.result == 'success' ||
+       (needs.deploy.result == 'skipped' && needs.publish.outputs.created != 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Configurar Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Publicar la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.publish.outputs.release_tag }}
+          TITLE: ${{ needs.publish.outputs.release_title }}
+          NOTES: ${{ needs.publish.outputs.release_notes }}
+          ASSET: ${{ needs.publish.outputs.release_asset }}
+          PALETTE_PATH: ${{ needs.publish.outputs.palette_path }}
+          SHA: ${{ needs.publish.outputs.release_sha }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "La Release $TAG ya existe; no se modifica."
+            exit 0
+          fi
+          files=()
+          if [ -n "$ASSET" ]; then
+            # Asegura que palette.pal coincide con challenge.md y lo adjunta con el nombre de descarga de la galería
+            python3 scripts/build_gallery.py
+            mkdir -p "$RUNNER_TEMP/release"
+            cp -- "$PALETTE_PATH" "$RUNNER_TEMP/release/$ASSET"
+            files+=("$RUNNER_TEMP/release/$ASSET")
+          fi
+          gh release create "$TAG" --target "$SHA" --title "$TITLE" --notes "$NOTES" "${files[@]}"

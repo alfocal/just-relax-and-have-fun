@@ -12,6 +12,15 @@ document.addEventListener('DOMContentLoaded', () => {
     { view: 'animation', badge: 'GIF', title: 'la animación' },
     { view: 'timelapse', badge: 'TIMELAPSE', title: 'el timelapse del proceso' }
   ];
+  const REPO_URL = 'https://github.com/alfocal/just-relax-and-have-fun';
+  // Carpeta del Autor que recuerda la hoja de participación (solo en este navegador)
+  const FOLDER_STORAGE_KEY = 'just-relax-and-have-fun:carpeta';
+  // Marcador del enlace de subida cuando aún no se ha escrito ninguna carpeta
+  const FOLDER_PLACEHOLDER = 'tu-carpeta';
+  // Carpeta válida: letras, números, «-», «_» y «.», sin empezar por punto (nada de «/» ni «..»)
+  const FOLDER_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+  // Ruta de la semana de un Reto en la dirección: #/2026/w50 (es su enlace público)
+  const WEEK_ROUTE_RE = /^#\/(\d{4})\/w(\d{1,2})\/?$/i;
 
   const state = {
     challenges: [],
@@ -30,31 +39,36 @@ document.addEventListener('DOMContentLoaded', () => {
   const filterWeek = document.getElementById('filter-week');
   const filterAuthor = document.getElementById('filter-author');
   const searchInput = document.getElementById('search-input');
-  const themeSelect = document.getElementById('theme-select');
+  const appearanceSelect = document.getElementById('appearance-select');
 
-  // Inicializar Tema visual
+  // Apariencia: el script del <head> de index.html ya aplicó la guardada (y migró la clave antigua)
+  const APPEARANCE_STORAGE_KEY = 'pixelart_appearance';
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-  function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    // La barra del navegador en el móvil (y la ventana de la PWA) toma el color de fondo del tema
+  function applyAppearance(appearance) {
+    document.documentElement.setAttribute('data-appearance', appearance);
+    // La barra del navegador en el móvil (y la ventana de la PWA) toma el color de fondo de la Apariencia
     if (themeColorMeta) {
       themeColorMeta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg-dark').trim();
     }
   }
 
-  function initTheme() {
-    const savedTheme = localStorage.getItem('pixelart_theme') || 'dark';
-    applyTheme(savedTheme);
-    if (themeSelect) {
-      themeSelect.value = savedTheme;
-      themeSelect.addEventListener('change', (e) => {
-        const newTheme = e.target.value;
-        applyTheme(newTheme);
-        localStorage.setItem('pixelart_theme', newTheme);
+  function initAppearance() {
+    const current = document.documentElement.getAttribute('data-appearance') || 'dark';
+    applyAppearance(current);
+    if (appearanceSelect) {
+      appearanceSelect.value = current;
+      appearanceSelect.addEventListener('change', (e) => {
+        const appearance = e.target.value;
+        applyAppearance(appearance);
+        try {
+          localStorage.setItem(APPEARANCE_STORAGE_KEY, appearance);
+        } catch (err) {
+          // Sin localStorage: la Apariencia dura hasta recargar
+        }
       });
     }
   }
-  initTheme();
+  initAppearance();
 
   // Modal Elements
   const modal = document.getElementById('pixel-modal');
@@ -71,6 +85,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const bgButtons = document.getElementById('bg-buttons');
   const viewControl = document.getElementById('view-control');
   const viewButtons = document.getElementById('view-buttons');
+
+  // Hoja de participación
+  const participationSheet = document.getElementById('participation-sheet');
+  const participationWeek = document.getElementById('participation-week');
+  const participationForm = document.getElementById('participation-form');
+  const participationFolder = document.getElementById('participation-folder');
+  const participationStatus = document.getElementById('participation-status');
+  const participationUpload = document.getElementById('participation-upload');
+  const participationIssue = document.getElementById('participation-issue');
+  const participationClose = document.getElementById('participation-close');
+  let participationChallenge = null;
+  let participationTrigger = null;
 
   // Fetch Gallery Data
   async function loadGalleryData() {
@@ -96,6 +122,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Llenar filtros
     populateFilters();
+
+    // Semana pedida en la dirección (#/2026/w50)
+    applyWeekRoute();
 
     // Renderizar
     renderGallery();
@@ -144,7 +173,17 @@ document.addEventListener('DOMContentLoaded', () => {
   function setupEventListeners() {
     filterWeek.addEventListener('change', (e) => {
       state.selectedWeek = e.target.value;
+      // Cada semana elegida es una entrada del historial: atrás y adelante las recorren
+      history.pushState(null, '', urlForWeek(state.selectedWeek));
       renderGallery();
+    });
+
+    // Atrás/adelante del navegador o ruta escrita a mano en la barra de direcciones
+    window.addEventListener('popstate', () => {
+      if (applyWeekRoute()) renderGallery();
+    });
+    window.addEventListener('hashchange', () => {
+      if (applyWeekRoute()) renderGallery();
     });
 
     filterAuthor.addEventListener('change', (e) => {
@@ -168,6 +207,8 @@ document.addEventListener('DOMContentLoaded', () => {
         closeModal();
       }
     });
+
+    setupParticipationSheet();
 
     // Zoom buttons
     zoomButtons.querySelectorAll('button').forEach(btn => {
@@ -195,6 +236,40 @@ document.addEventListener('DOMContentLoaded', () => {
         setModalView(btn.dataset.view);
       });
     });
+  }
+
+  // Clave del filtro de semanas ('2026-w50') que pide la dirección, o 'all' si no pide
+  // ninguna, está mal formada o la semana no existe
+  function weekFromLocation() {
+    const match = WEEK_ROUTE_RE.exec(window.location.hash);
+    if (!match) return 'all';
+    const year = Number(match[1]);
+    const week = Number(match[2]);
+    const challenge = state.challenges.find(c =>
+      Number(c.year) === year && Number(String(c.week).replace(/^w/i, '')) === week);
+    return challenge ? `${challenge.year}-${challenge.week}` : 'all';
+  }
+
+  // Dirección de la página con la ruta de una semana; con 'all', sin ruta. Es relativa
+  // a la página, así que vale igual en preview.py y bajo /just-relax-and-have-fun/
+  function urlForWeek(weekKey) {
+    const base = window.location.pathname + window.location.search;
+    if (weekKey === 'all') return base;
+    const [year, week] = weekKey.split('-');
+    return `${base}#/${year}/${week}`;
+  }
+
+  // Lleva la semana de la dirección al filtro. Si la ruta no lleva a ninguna semana,
+  // la quita de la dirección (sin crear otra entrada del historial). Devuelve si cambió.
+  function applyWeekRoute() {
+    const weekKey = weekFromLocation();
+    if (window.location.hash && weekKey === 'all') {
+      history.replaceState(null, '', urlForWeek('all'));
+    }
+    filterWeek.value = weekKey;
+    if (weekKey === state.selectedWeek) return false;
+    state.selectedWeek = weekKey;
+    return true;
   }
 
   function renderGallery() {
@@ -258,9 +333,15 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="challenge-heading-group">
         <span class="week-tag">${challenge.week.toUpperCase()} · ${challenge.year}</span>
         <h2 class="challenge-theme-title">Tema: <span>${escapeHtml(challenge.theme || 'Libre')}</span></h2>
+        ${proposalMentionHtml('propuesto', challenge.proposedBy?.theme)}
       </div>
-      ${challenge.dates ? `<span class="challenge-dates">📅 ${escapeHtml(challenge.dates)}</span>` : ''}
+      <div class="challenge-header-actions">
+        ${challenge.dates ? `<span class="challenge-dates">📅 ${escapeHtml(challenge.dates)}</span>` : ''}
+        <button type="button" class="retro-btn btn-participate" aria-haspopup="dialog">✏️ Participa</button>
+      </div>
     `;
+    const participateBtn = header.querySelector('.btn-participate');
+    participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
     card.appendChild(header);
 
     // Barra de metadatos (Paleta Lospec)
@@ -271,6 +352,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const paletteUrl = challenge.palette?.url || 'https://lospec.com/palette-list/random';
     const colors = challenge.palette?.colors || [];
     const paletteFile = challenge.palette?.file;
+    const paletteCreator = challenge.palette?.creator;
 
     let swatchesHtml = '';
     if (colors.length > 0) {
@@ -292,6 +374,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <a href="${escapeHtml(paletteUrl)}" target="_blank" rel="noopener" class="palette-link">
           ${escapeHtml(paletteName)} ↗
         </a>
+        ${paletteCreator ? `<span class="palette-creator" title="Creador de la Paleta en Lospec">creada por ${escapeHtml(paletteCreator)}</span>` : ''}
+        ${proposalMentionHtml('propuesta', challenge.proposedBy?.palette)}
         ${paletteFile ? `
           <a href="${escapeHtml(assetUrl(paletteFile.path))}" download="${escapeHtml(paletteFile.filename)}" class="btn-icon" title="Descargar la paleta (${escapeHtml(paletteFile.filename)})">⬇️ .pal</a>
         ` : ''}
@@ -318,7 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (entries.length === 0) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1; padding: 2rem 1rem;">
-          <p>Aún no hay obras subidas para esta semana. ¡Sé el primero en enviar un Pull Request! 🎨</p>
+          <p>Aún no hay obras subidas para esta semana. ¡Sé el primero en participar! 🎨</p>
         </div>
       `;
     }
@@ -420,6 +504,105 @@ document.addEventListener('DOMContentLoaded', () => {
     return card;
   }
 
+  // Hoja de participación: pide la carpeta del Autor, la recuerda y ofrece dos vías:
+  // la página de subida de GitHub en main, ya en la carpeta de la semana más la del Autor
+  // (GitHub admite así una carpeta que aún no existe), o el formulario de issue
+  // participar.yml con la semana y la carpeta rellenadas por URL (un bot publica la Obra)
+  function cleanFolder(value) {
+    const folder = String(value || '').trim().replace(/^@+/, '');
+    if (!folder) return { ok: true, folder: '' };
+    return FOLDER_PATTERN.test(folder) ? { ok: true, folder } : { ok: false, folder: '' };
+  }
+
+  function readSavedFolder() {
+    try {
+      return cleanFolder(localStorage.getItem(FOLDER_STORAGE_KEY)).folder;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function saveFolder(folder) {
+    try {
+      if (folder) localStorage.setItem(FOLDER_STORAGE_KEY, folder);
+      else localStorage.removeItem(FOLDER_STORAGE_KEY);
+    } catch (e) {
+      // Sin localStorage (modo privado estricto): la carpeta dura solo esta visita
+    }
+  }
+
+  function uploadUrl(challenge, folder) {
+    const path = ['PixelArt', challenge.year, challenge.week, folder || FOLDER_PLACEHOLDER];
+    return `${REPO_URL}/upload/main/${path.map(part => encodeURIComponent(String(part))).join('/')}`;
+  }
+
+  // Los parámetros son los `id` de los campos del formulario; sin carpeta, el bot usa el usuario de GitHub
+  function issueUrl(challenge, folder) {
+    const params = new URLSearchParams({ template: 'participar.yml', semana: `${challenge.year}/${challenge.week}` });
+    if (folder) params.set('carpeta', folder);
+    return `${REPO_URL}/issues/new?${params}`;
+  }
+
+  function updateParticipation() {
+    const check = cleanFolder(participationFolder.value);
+    participationUpload.href = uploadUrl(participationChallenge, check.folder);
+    participationIssue.href = issueUrl(participationChallenge, check.folder);
+    participationFolder.setAttribute('aria-invalid', check.ok ? 'false' : 'true');
+    participationStatus.classList.toggle('error', !check.ok);
+    participationStatus.textContent = check.ok
+      ? 'Se guarda en este navegador para la próxima vez.'
+      : 'Escribe solo el nombre de la carpeta: letras, números, guiones, guiones bajos y puntos.';
+    return check;
+  }
+
+  function openParticipation(challenge, trigger) {
+    participationChallenge = challenge;
+    participationTrigger = trigger;
+    participationWeek.textContent =
+      `Subirás tu obra a la carpeta de la semana ${challenge.weekNumber || challenge.week.slice(1)} (${challenge.year}), dentro de tu carpeta de autor.`;
+    participationFolder.value = readSavedFolder();
+    updateParticipation();
+    participationSheet.showModal();
+    participationFolder.focus();
+  }
+
+  function closeParticipation() {
+    if (participationSheet.open) participationSheet.close();
+  }
+
+  function setupParticipationSheet() {
+    // La carpeta se guarda al escribirla (si es válida), aunque luego se cierre la hoja sin subir nada
+    participationFolder.addEventListener('input', () => {
+      const check = updateParticipation();
+      if (check.ok) saveFolder(check.folder);
+    });
+    participationClose.addEventListener('click', closeParticipation);
+    // Pulsar fuera de la hoja (en el fondo) la cierra
+    participationSheet.addEventListener('click', (e) => {
+      if (e.target === participationSheet) closeParticipation();
+    });
+    // Escape cierra el diálogo por sí solo; al cerrarse, el foco vuelve al botón «Participa»
+    participationSheet.addEventListener('close', () => {
+      if (participationTrigger && participationTrigger.isConnected) participationTrigger.focus();
+      participationTrigger = null;
+    });
+    [participationUpload, participationIssue].forEach(link => link.addEventListener('click', (e) => {
+      const check = updateParticipation();
+      if (!check.ok) {
+        e.preventDefault();
+        participationFolder.focus();
+        return;
+      }
+      // El enlace tiene que seguir en el documento mientras el navegador lo abre
+      setTimeout(closeParticipation, 0);
+    }));
+    // Intro en el campo equivale a pulsar «Subir archivos en GitHub»
+    participationForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      participationUpload.click();
+    });
+  }
+
   // Modal Functions
   // Se abre con la obra como estuviera en su tarjeta: quieta, animada o con el timelapse
   function openModal(challenge, submission, artwork, view = 'still') {
@@ -435,8 +618,11 @@ document.addEventListener('DOMContentLoaded', () => {
     modalWeek.textContent = `${challenge.week.toUpperCase()} · ${challenge.year}`;
     modalTitle.innerHTML = breakableName(artwork.name);
     modalAuthorName.textContent = `@${submission.author}`;
-    modalTheme.textContent = challenge.theme || 'Libre';
-    modalPalette.textContent = challenge.palette?.name || 'Lospec';
+    const proposedBy = challenge.proposedBy || {};
+    modalTheme.textContent = (challenge.theme || 'Libre') + (proposedBy.theme ? `, propuesto por @${proposedBy.theme}` : '');
+    const paletteCreator = challenge.palette?.creator;
+    modalPalette.textContent = (challenge.palette?.name || 'Lospec') + (paletteCreator ? `, creada por ${paletteCreator}` : '')
+      + (proposedBy.palette ? `, propuesta por @${proposedBy.palette}` : '');
 
     // Acciones del modal: la imagen, su GIF, su timelapse, sus otras versiones (p. ej. 32x32) y sus archivos fuente
     const downloadLink = (file, icon, extraClass) => `
@@ -572,6 +758,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // partir la línea después de "_", "-" o "." en vez de en mitad de una palabra
   function breakableName(str) {
     return escapeHtml(str).replace(/([_.-])/g, '$1<wbr>');
+  }
+
+  // Mención de quien hizo la Propuesta cuando el Tema o la Paleta salen del Banco de retos:
+  // «propuesto por @ana» (el Tema) o «propuesta por @bea» (la Paleta), con enlace a su perfil de GitHub
+  function proposalMentionHtml(word, user) {
+    if (!user) return '';
+    const profile = `https://github.com/${encodeURIComponent(user)}`;
+    return `<span class="proposal-mention" title="Propuesta del Banco de retos">${word} por <a href="${escapeHtml(profile)}" target="_blank" rel="noopener">@${escapeHtml(user)}</a></span>`;
   }
 
   function escapeHtml(str) {
