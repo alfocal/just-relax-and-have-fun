@@ -24,6 +24,18 @@ Cada lunes por la mañana (07:13 UTC) el repositorio publica automáticamente el
 
 El **Banco de retos** está en [`banco/retos.json`](../banco/retos.json): dos listas, `temas` (`{"tema": "Brújula", "propuesto_por": "usuario", "issue": 12}`) y `paletas` (`{"paleta": "slug-de-lospec", "propuesto_por": "usuario", "issue": 13}`). Cuando un Reto usa una de sus Propuestas, su ficha, la galería, la Release y el feed dicen «propuesto por @usuario» (el Tema) o «propuesta por @usuario» (la Paleta). Lo que ya salió no se borra del Banco: el sorteo lo reconoce en los `challenge.md` publicados y no lo repite. El Tema o la Paleta que se fuercen al lanzar el workflow a mano mandan sobre el Banco.
 
+### 💡 Proponer un Tema o una Paleta para el Banco
+
+Cualquiera puede proponer, aunque no sea colaborador del repositorio:
+
+1. Abre una issue con el formulario [**Proponer Tema o Paleta**](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=proponer-tema-o-paleta.yml).
+2. Elige el **Tipo** (Tema o Paleta) y escribe la **Propuesta**: el Tema (una palabra en español), o el enlace o el slug de la Paleta en [Lospec](https://lospec.com/palette-list) (lo que va después de `palette-list/`; si quieres proponer una paleta tuya, publícala antes allí). Si quieres, cuenta **por qué te gusta**.
+3. El dueño del repositorio la revisa y, si le gusta, le pone la etiqueta `aceptada`. Entonces el bot (`.github/workflows/aceptar-propuesta.yml`) comprueba que la Paleta existe en Lospec y que ni el Tema ni la Paleta han salido ya en un Reto ni están en el Banco:
+   - Si todo va bien, la añade a `banco/retos.json` con tu usuario y el número de la issue, te contesta y cierra la issue.
+   - Si no, te explica el motivo en la issue y quita la etiqueta. Puedes editar la issue y pedir que vuelvan a ponerla, o abrir otra Propuesta.
+
+La etiqueta `aceptada` solo cuenta si la pone alguien con permiso de escritura en el repositorio.
+
 Si prefieres prepararlo manualmente, sigue estos pasos:
 
 1. **Obtener el tema aleatorio**:

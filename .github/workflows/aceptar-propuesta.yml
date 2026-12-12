@@ -1,0 +1,120 @@
+name: Aceptar Propuesta para el Banco
+
+# Cuando alguien con permiso de escritura pone la etiqueta `aceptada` a una issue de
+# Propuesta (la que lleva la etiqueta `banco` del formulario «Proponer Tema o Paleta»),
+# scripts/proposals.py la valida: la Paleta tiene que existir en Lospec, y ni el Tema ni
+# la Paleta pueden haber salido ya en un Reto ni estar en el Banco.
+# - Si vale: la añade a banco/retos.json con un commit directo a main como
+#   github-actions[bot], lo comenta y cierra la issue.
+# - Si no: comenta el motivo y quita la etiqueta.
+# La etiqueta puesta por alguien sin permiso de escritura no hace nada.
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+# Una sola ejecución a la vez por issue (poner la etiqueta dos veces no la procesa dos veces).
+# Las de issues distintas pueden coincidir: si otra sube algo a main antes, el push falla y
+# se repite todo sobre el main nuevo (ver el bucle de abajo).
+concurrency:
+  group: aceptar-propuesta-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  accept:
+    # Solo issues de Propuesta: con la etiqueta del formulario o, si aún no existe en el
+    # repositorio (GitHub no la crea), con sus campos.
+    if: >-
+      github.event.label.name == 'aceptada' &&
+      (contains(github.event.issue.labels.*.name, 'banco') ||
+       (contains(github.event.issue.body, '### Tipo') && contains(github.event.issue.body, '### Propuesta')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - name: Comprobar que quien pone la etiqueta tiene permiso de escritura
+        id: permission
+        env:
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          # `permission` es admin, write, read o none (maintain cuenta como write; triage, como read)
+          permission="$(gh api "repos/$GH_REPO/collaborators/$SENDER/permission" --jq .permission 2>/dev/null || echo none)"
+          case "$permission" in
+            admin|maintain|write)
+              echo "allowed=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::notice::@$SENDER no tiene permiso de escritura ($permission): la etiqueta aceptada no hace nada."
+              echo "allowed=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      - name: Checkout repositorio
+        if: steps.permission.outputs.allowed == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Configurar Python
+        if: steps.permission.outputs.allowed == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Validar la Propuesta y añadirla al Banco
+        if: steps.permission.outputs.allowed == 'true'
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          state="$(gh issue view "$ISSUE" --json state --jq .state)"
+          if [ "$state" != "OPEN" ]; then
+            echo "La issue #$ISSUE ya está cerrada; no se hace nada."
+            exit 0
+          fi
+
+          printf '%s\n' "$ISSUE_BODY" > "$RUNNER_TEMP/issue.md"
+          comment="$RUNNER_TEMP/comentario.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          for attempt in 1 2 3 4 5; do
+            # Siempre sobre el main más reciente, para validar contra el Banco y los Retos actuales
+            git fetch --depth=1 origin main
+            git reset --hard FETCH_HEAD
+
+            status=0
+            python3 scripts/proposals.py \
+              --body-file "$RUNNER_TEMP/issue.md" \
+              --author "$AUTHOR" \
+              --issue "$ISSUE" \
+              --comment-file "$comment" || status=$?
+
+            if [ "$status" -eq 3 ]; then  # EXIT_REJECTED de proposals.py: la Propuesta no vale
+              gh issue comment "$ISSUE" --body-file "$comment"
+              gh issue edit "$ISSUE" --remove-label aceptada
+              exit 0
+            elif [ "$status" -ne 0 ]; then
+              echo "::error::scripts/proposals.py falló (código $status); la issue #$ISSUE se queda como está."
+              exit "$status"
+            fi
+
+            git add banco/retos.json
+            git commit -m "Banco de retos: Propuesta #$ISSUE de @$AUTHOR"
+            if git push origin HEAD:main; then
+              gh issue comment "$ISSUE" --body-file "$comment"
+              gh issue close "$ISSUE" --reason completed
+              exit 0
+            fi
+            echo "::warning::main ha cambiado mientras tanto; se repite sobre el main nuevo (intento $attempt de 5)."
+            sleep $((attempt * 5))
+          done
+
+          echo "::error::No se pudo subir el Banco de retos a main tras 5 intentos; la issue #$ISSUE se queda abierta."
+          exit 1
