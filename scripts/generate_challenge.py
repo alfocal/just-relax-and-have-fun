@@ -25,6 +25,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import build_gallery  # noqa: E402
+from public_urls import REPO_URL  # noqa: E402
 
 LOSPEC_BASE_URL = "https://lospec.com/palette-list"
 LOSPEC_RANDOM_URL = f"{LOSPEC_BASE_URL}/random"
@@ -33,7 +34,7 @@ DEFAULT_WORDS_FILE = SCRIPT_DIR / "words_es.txt"
 DEFAULT_TIMEZONE = ZoneInfo("Europe/Madrid")
 HTTP_TIMEOUT_SECONDS = 15
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
-USER_AGENT = "just-relax-and-have-fun/1.0 (+https://github.com/alfocal/just-relax-and-have-fun)"
+USER_AGENT = f"just-relax-and-have-fun/1.0 (+{REPO_URL})"
 HEX_DIGITS_RE = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
 SLUG_PATH_RE = re.compile(r"/palette-list/([a-zA-Z0-9_-]+)/?$")
 SPANISH_WORD_RE = re.compile(r"^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]{3,20}$")
