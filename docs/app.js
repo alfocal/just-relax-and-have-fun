@@ -26,7 +26,8 @@ document.addEventListener('DOMContentLoaded', () => {
     challenges: [],
     weeks: new Map(),
     selectedWeek: 'all',
-    selectedExtra: 0,
+    // Pestaña elegida en cada semana (clave de la semana → número de extra; 0 = principal)
+    selectedExtras: new Map(),
     selectedAuthor: 'all',
     searchQuery: '',
     currentModalItem: null,
@@ -184,7 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function setupEventListeners() {
     filterWeek.addEventListener('change', (e) => {
       state.selectedWeek = e.target.value;
-      state.selectedExtra = 0;
+      if (state.selectedWeek !== 'all') state.selectedExtras.set(state.selectedWeek, 0);
       // Cada semana elegida es una entrada del historial: atrás y adelante las recorren
       history.pushState(null, '', urlForWeek(state.selectedWeek));
       renderGallery();
@@ -274,7 +275,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const key = challenge ? weekKey(challenge) : 'all';
     const extra = challenge?.extra || 0;
     filterWeek.value = key;
-    if (key === state.selectedWeek && extra === state.selectedExtra) return false;
+    if (key === state.selectedWeek && (key === 'all' || extra === selectedExtraOf(key))) return false;
     // Atrás y adelante deben poder recuperar el Reto del historial aunque un
     // filtro aplicado después lo haya ocultado.
     if (challenge && !matchesFilters(challenge)) {
@@ -282,8 +283,12 @@ document.addEventListener('DOMContentLoaded', () => {
       state.selectedAuthor = filterAuthor.value = 'all';
     }
     state.selectedWeek = key;
-    state.selectedExtra = extra;
+    if (challenge) state.selectedExtras.set(key, extra);
     return true;
+  }
+
+  function selectedExtraOf(key) {
+    return state.selectedExtras.get(key) || 0;
   }
 
   function submissionsForAuthor(challenge) {
@@ -311,12 +316,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const challenges = week.filter(matchesFilters);
       if (!challenges.length) return;
 
-      const selected = challenges.find(c => c.extra === state.selectedExtra) || challenges[0];
+      const selected = challenges.find(c => (c.extra || 0) === selectedExtraOf(key)) || challenges[0];
       // Una búsqueda puede cambiar la pestaña visible. Comparte esa pestaña sin añadir
       // una entrada al historial por cada carácter que se escribe.
-      if (key === state.selectedWeek && (selected.extra || 0) !== state.selectedExtra) {
-        state.selectedExtra = selected.extra || 0;
-        history.replaceState(null, '', urlForWeek(key, state.selectedExtra));
+      if ((selected.extra || 0) !== selectedExtraOf(key)) {
+        state.selectedExtras.set(key, selected.extra || 0);
+        if (key === state.selectedWeek) history.replaceState(null, '', urlForWeek(key, selected.extra || 0));
       }
       galleryContainer.appendChild(createChallengeCard(selected, challenges));
     });
@@ -339,15 +344,22 @@ document.addEventListener('DOMContentLoaded', () => {
       link.textContent = challenge.extra ? `Extra ${challenge.extra}` : 'Principal';
       link.href = urlForWeek(weekKey(challenge), challenge.extra);
       if (challenge === selected) link.setAttribute('aria-current', 'page');
-      // Al filtrar una semana de más abajo, el Reto seleccionado puede quedar fuera de la vista.
+      // Con todas las semanas a la vista, la pestaña cambia solo esa tarjeta y no filtra
+      // por su semana. Con una semana elegida, la pestaña entra en la dirección y el historial.
       link.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        if (link.href === window.location.href) return;
-        history.pushState(null, '', link.href);
-        applyWeekRoute();
+        if (state.selectedWeek === 'all') {
+          state.selectedExtras.set(weekKey(challenge), challenge.extra || 0);
+        } else {
+          if (link.href === window.location.href) return;
+          history.pushState(null, '', link.href);
+          applyWeekRoute();
+        }
         renderGallery();
-        galleryContainer.querySelector('.challenge-tabs [aria-current]')?.focus();
+        // Al volver a pintar, el foco sigue en la pestaña pulsada de su tarjeta.
+        Array.from(galleryContainer.querySelectorAll('.challenge-tabs a'))
+          .find(tab => tab.href === link.href)?.focus();
       });
       navigation.appendChild(link);
     });
