@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from build_gallery import SOURCE_EXTENSIONS, TIMELAPSE_RE, design_name
+from build_gallery import SOURCE_EXTENSIONS, TIMELAPSE_RE, design_name, extra_path, parse_extra
 from public_urls import REPO_URL, week_url
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -263,7 +263,8 @@ def process_issue(body, *, association, login, download, root, now):
     fields = parse_fields(body)
     problems = []
 
-    extra = fields.get(FIELD_EXTRA, "")
+    extra_text = fields.get(FIELD_EXTRA, "")
+    extra = parse_extra(extra_text) if extra_text else 0
     parsed_week = parse_week(fields.get(FIELD_WEEK, ""), now)
     if parsed_week is None:
         problems.append(f"No entiendo la semana «{fields[FIELD_WEEK]}»: escríbela como `2026/w50` "
@@ -274,10 +275,10 @@ def process_issue(body, *, association, login, download, root, now):
         if challenge_dir is None:
             problems.append(f"No hay ningún Reto en la semana {week} de {year}: revisa la semana "
                             "o déjala vacía para la semana actual.")
-        elif extra not in ("", "1", "2", "3"):
+        elif extra is None:
             problems.append("Escribe 1, 2 o 3 en **Reto extra** o deja el campo vacío para el Reto principal.")
         elif extra:
-            challenge_dir = challenge_dir / "_extras" / extra
+            challenge_dir = extra_path(challenge_dir, extra)
             if not (challenge_dir / "challenge.md").is_file():
                 problems.append(f"El Reto extra {extra} de la semana {week} de {year} aún no está publicado.")
 

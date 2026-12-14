@@ -57,7 +57,7 @@ def parse_challenge_md(filepath):
     data = {
         "title": "Reto Pixel Art",
         "requestedBy": None,
-        "theme": "Libre",
+        "theme": None,
         "dates": "",
         "palette": {
             "name": "Lospec Random",
@@ -187,9 +187,9 @@ def image_size(filepath):
             header = f.read(24)
     except OSError:
         return None
-    if header.startswith(b"\x89PNG\r\n\x1a\n") and header[12:16] == b"IHDR":
+    if len(header) >= 24 and header.startswith(b"\x89PNG\r\n\x1a\n") and header[12:16] == b"IHDR":
         return struct.unpack(">II", header[16:24])
-    if header[:6] in (b"GIF87a", b"GIF89a"):
+    if len(header) >= 10 and header[:6] in (b"GIF87a", b"GIF89a"):
         return struct.unpack("<HH", header[6:10])
     return None
 
@@ -386,16 +386,41 @@ def check_bank():
     except bank.BankError as err:
         report("error", str(err.path), f"Banco de retos mal formado: {err.reason}")
 
+def parse_extra(value):
+    """Número de Reto extra válido en los formularios o None si está fuera del cupo."""
+    return int(value) if value in ("1", "2", "3") else None
+
+
+def extra_path(week_path, number):
+    return week_path / "_extras" / str(number)
+
+
+def extra_problem(meta):
+    """La galería y el bot reconocen un extra solo cuando la ficha está completa."""
+    if not meta["requestedBy"]:
+        return "Falta la línea «Solicitado por @usuario» del Reto extra."
+    if not meta["theme"] or not meta["dates"]:
+        return "Falta el Tema o las fechas del Reto extra."
+    palette = meta["palette"]
+    if not palette["colors"] or not re.fullmatch(
+        r"https?://lospec\.com/palette-list/(?!random/?$)[A-Za-z0-9_-]+/?", palette["url"], re.I
+    ):
+        return "El Reto extra necesita una Paleta con enlace de Lospec y colores HEX."
+    return None
+
+
 def extra_directories(week_path):
     """Solo admite fichas consecutivas a partir de un Reto principal publicado."""
     extras = week_path / "_extras"
     if not extras.is_dir():
+        if extras.exists():
+            report("error", extras, "Se reserva _extras para la carpeta de los Retos extra.")
         return
     expected = 1
     for path in sorted(extras.iterdir()):
         if path.name.startswith("."):
             continue
-        if expected > 3 or path.name != str(expected):
+        if parse_extra(path.name) != expected:
             report("error", path, "Usa solo las carpetas _extras/1, 2 y 3 en orden, sin saltos.")
         elif not (week_path / "challenge.md").is_file():
             report("error", path, "Falta la ficha del Reto principal de esta semana.")
@@ -411,6 +436,11 @@ def build_challenge(directory, year, week, extra, arrivals):
     rel_dir = directory.relative_to(ROOT_DIR).as_posix()
     challenge_md = directory / "challenge.md"
     meta = parse_challenge_md(challenge_md)
+    if extra:
+        problem = extra_problem(meta)
+        if problem:
+            report("error", challenge_md, problem)
+            return None
     if not challenge_md.exists():
         report("aviso", directory, "Falta challenge.md: se usarán un tema y una paleta genéricos.")
         meta["palette"]["file"] = None
@@ -435,6 +465,7 @@ def build_challenge(directory, year, week, extra, arrivals):
 
     return {
         **meta,
+        "theme": meta["theme"] or "Libre",
         "year": year,
         "week": week,
         "weekNumber": int(re.sub(r"\D", "", week) or 0),
@@ -478,7 +509,10 @@ def build_gallery():
                 })
 
             for extra, directory in extra_directories(week_path):
-                challenges.append(build_challenge(directory, year, week, extra, arrivals))
+                entry = build_challenge(directory, year, week, extra, arrivals)
+                if entry is None:
+                    break
+                challenges.append(entry)
 
     now = datetime.now(timezone.utc)
     gallery_data = {

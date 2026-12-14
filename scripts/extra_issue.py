@@ -7,12 +7,11 @@ import json
 from pathlib import Path
 import re
 import shutil
-import struct
 from tempfile import TemporaryDirectory
 
 import build_gallery
 from generate_challenge import draw_extra, render_challenge_md, week_info
-from participation_issue import find_week_dir, gallery_errors, parse_fields
+from participation_issue import find_week_dir, gallery_errors, image_extension, parse_fields
 from public_urls import week_url
 
 FIELD_WEEK = "Semana"
@@ -28,6 +27,24 @@ class Result:
     status: str
     message: str
     files: list[str] = field(default_factory=list)
+    record: str = ""
+
+
+def has_image_data(path):
+    """Descarta archivos vacíos o truncados sin exigir un tamaño ni una proporción."""
+    data = path.read_bytes()
+    kind = image_extension(data)
+    if kind == ".png":
+        return (data[12:16] == b"IHDR" and b"IDAT" in data[33:]
+                and data.endswith(b"\x00\x00\x00\x00IEND\xae\x42\x60\x82"))
+    if kind == ".gif":
+        return data.endswith(b";") and build_gallery.gif_frame_count(path) > 0
+    if kind == ".jpg":
+        return b"\xff\xda" in data and data.endswith(b"\xff\xd9")
+    if kind == ".webp":
+        return (12 < int.from_bytes(data[4:8], "little") <= len(data) - 8
+                and data[12:16] in (b"VP8 ", b"VP8L", b"VP8X"))
+    return False
 
 
 def has_artwork(directory, login):
@@ -35,12 +52,11 @@ def has_artwork(directory, login):
     account = login.lower()
     for path in directory.iterdir():
         folder = path.name.lower()
-        if FOLDER_ACCOUNTS.get(folder, folder) == account and path.is_dir():
-            try:
-                if build_gallery.build_submission(path.name, path, path.name, {}):
-                    return True
-            except struct.error:  # Cabecera de imagen incompleta
-                continue
+        if FOLDER_ACCOUNTS.get(folder, folder) != account or not path.is_dir():
+            continue
+        submission = build_gallery.build_submission(path.name, path, path.name, {})
+        if submission and any(has_image_data(path / art["image"]["filename"]) for art in submission["artworks"]):
+            return True
     return False
 
 
@@ -65,29 +81,48 @@ def publish(root, target, markdown, palette):
     return [(relative / name).as_posix() for name in ("challenge.md", filename)]
 
 
-def process_issue(body, *, login, root, http_get=None, rng=None, words_file=None):
+def process_issue(body, *, login, root, http_get=None, rng=None, words_file=None, record=""):
     """Genera y valida el Reto solicitado y devuelve la respuesta que recibirá el Autor."""
-    fields = parse_fields(body)
+    # Solo el workflow proporciona el comentario inicial del bot. Un Autor puede
+    # editar la issue para reintentar, pero no gastar otra plaza con esa edición.
+    previous = re.match(r"<!-- reto-extra:([0-9]{4}/w[0-9]{2})/([1-3]) -->", record)
+    if previous:
+        fields = {FIELD_WEEK: previous[1], FIELD_EXTRA: previous[2]}
+    else:
+        fields = parse_fields(body)
     match = re.fullmatch(r"([0-9]{4})/w([0-9]{1,2})", fields.get(FIELD_WEEK, ""), re.IGNORECASE)
     if not match or not build_gallery.iso_week_exists(*map(int, match.groups())):
         return Result("rejected", "Escribe una semana ISO válida, por ejemplo, `2026/w50`.")
     year, week = map(int, match.groups())
-    if fields.get(FIELD_EXTRA) not in ("1", "2", "3"):
+    extra = build_gallery.parse_extra(fields.get(FIELD_EXTRA))
+    if extra is None:
         return Result("rejected", "Solo se pueden solicitar los Retos extra 1, 2 y 3 de cada semana.")
-    extra = int(fields[FIELD_EXTRA])
-    root = Path(root)
+    result = request_extra(Path(root), year, week, extra, login, http_get, rng, words_file)
+    if not previous and result.status != "rejected":
+        result.record = (f"<!-- reto-extra:{year:04d}/w{week:02d}/{extra} -->\n"
+                         f"Solicitud registrada para el Reto extra {extra} de la semana {week} de {year}.")
+    return result
+
+
+def request_extra(root, year, week, extra, login, http_get, rng, words_file):
     week_dir = find_week_dir(root, year, week)
     if not week_dir or not (week_dir / "challenge.md").is_file():
         return Result("rejected", f"No hay Reto principal publicado en la semana {week} de {year}.")
     previous = week_dir
-    for number in range(1, extra):
-        previous = week_dir / "_extras" / str(number)
-        if not (previous / "challenge.md").is_file():
-            return Result("rejected", f"Primero hay que generar el Reto extra {number} de la semana {week} de {year}.")
-    target = week_dir / "_extras" / str(extra)
     link = week_url(year, week, extra)
-    if (target / "challenge.md").is_file():
-        return Result("existing", f"El [Reto extra {extra}]({link}) ya está publicado. ¡Puedes participar!")
+    for number in range(1, extra + 1):
+        target = build_gallery.extra_path(week_dir, number)
+        challenge = target / "challenge.md"
+        if not challenge.is_file():
+            if number < extra:
+                return Result("rejected", f"Primero hay que generar el Reto extra {number} de la semana {week} de {year}.")
+            break
+        problem = build_gallery.extra_problem(build_gallery.parse_challenge_md(challenge))
+        if problem:
+            return Result("failed", f"{problem} Avisa a quien mantiene el repositorio y reintenta tras la corrección.")
+        if number == extra:
+            return Result("existing", f"El [Reto extra {extra}]({link}) ya está publicado. ¡Puedes participar!")
+        previous = target
     if not has_artwork(previous, login):
         requirement = "Reto principal" if extra == 1 else f"Reto extra {extra - 1}"
         return Result("rejected", f"Para pedir el Reto extra {extra} necesitas una Obra publicada con tu cuenta "
@@ -114,10 +149,12 @@ def main(argv=None):
     parser.add_argument("--body-file", type=Path, required=True, help="Texto de la issue.")
     parser.add_argument("--login", required=True, help="Cuenta de GitHub que abrió la issue.")
     parser.add_argument("--result-file", type=Path, required=True, help="Resultado para el workflow en JSON.")
+    parser.add_argument("--record-file", type=Path, help="Registro de la solicitud en los comentarios del bot.")
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
                         help="Raíz del repositorio.")
     args = parser.parse_args(argv)
-    result = process_issue(args.body_file.read_text(encoding="utf-8"), login=args.login, root=args.root)
+    record = args.record_file.read_text(encoding="utf-8") if args.record_file else ""
+    result = process_issue(args.body_file.read_text(encoding="utf-8"), login=args.login, root=args.root, record=record)
     args.result_file.write_text(json.dumps(asdict(result), ensure_ascii=False), encoding="utf-8")
 
 

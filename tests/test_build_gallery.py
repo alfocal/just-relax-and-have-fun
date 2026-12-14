@@ -59,7 +59,8 @@ class ExtraTests(unittest.TestCase):
 
     def test_extra_has_its_own_requester_artworks_and_palette(self):
         extra_md = challenge_md("  - Creador de la paleta: Sol\n").replace("Iglesia", "Luna")
-        self.gallery.add_challenge("2026", "w50/_extras/1", extra_md + "- Solicitado por @ana-2\n")
+        extra_md += "- Solicitado por @ana-2\n"
+        self.gallery.add_challenge("2026", "w50/_extras/1", extra_md)
         extra = self.week / "_extras/1"
         (extra / "bea").mkdir()
         (extra / "bea/luna.png").touch()
@@ -109,6 +110,11 @@ class ExtraTests(unittest.TestCase):
         self.gallery.add_challenge("2025", "w50", challenge_md(""))
         data = self.gallery.run()
         self.assertEqual((data["totalWeeks"], data["totalChallenges"], data["totalArtworks"]), (2, 5, 4))
+
+    def test_un_archivo_no_puede_ocupar_el_lugar_de_la_carpeta_de_extras(self):
+        (self.week / "_extras").touch()
+        with self.assertRaisesRegex(AssertionError, "w50/_extras"):
+            self.gallery.run()
 
     def test_reserved_folder_cannot_be_an_author_in_an_extra(self):
         self.gallery.add_challenge("2026", "w50/_extras/1", challenge_md("") + "- Solicitado por @ana\n")

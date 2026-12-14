@@ -286,10 +286,14 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
-  function matchesFilters(challenge) {
-    const submissions = (challenge.submissions || []).filter(
+  function submissionsForAuthor(challenge) {
+    return (challenge.submissions || []).filter(
       sub => state.selectedAuthor === 'all' || sub.author === state.selectedAuthor
     );
+  }
+
+  function matchesFilters(challenge) {
+    const submissions = submissionsForAuthor(challenge);
     if (state.selectedAuthor !== 'all' && !submissions.length) return false;
 
     const q = state.searchQuery;
@@ -447,8 +451,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Cada obra en su sitio según cuándo llegó, aunque sean del mismo autor
     // (a igualdad de fecha, se mantiene el orden por nombre de data.json)
-    const entries = (challenge.submissions || [])
-      .filter(sub => state.selectedAuthor === 'all' || sub.author === state.selectedAuthor)
+    const entries = submissionsForAuthor(challenge)
       .flatMap(sub => (sub.artworks || []).map(artwork => ({ sub, artwork })))
       .sort((a, b) => a.artwork.arrivedAt - b.artwork.arrivedAt);
 

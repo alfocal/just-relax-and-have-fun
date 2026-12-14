@@ -370,6 +370,11 @@ class ExtraDrawTests(unittest.TestCase):
             self.root, words_file=words_file, http_get=http_get, rng=random.Random(0),
         )
 
+    def test_una_ficha_sin_tema_no_reserva_la_palabra_libre(self):
+        (self.root / "PixelArt/2025/w50/challenge.md").write_text("# Semana 50\n", encoding="utf-8")
+        theme, _ = self.draw(["libre"], ["azar-pal"])
+        self.assertEqual(theme, "Libre")
+
     def test_incluso_el_tema_libre_publicado_se_excluye_del_respaldo(self):
         write_challenge(self.root, 2025, 50, "Libre", "nieve", extra=2)
         with self.assertRaisesRegex(RuntimeError, "Tema"):

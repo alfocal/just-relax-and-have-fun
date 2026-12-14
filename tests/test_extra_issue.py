@@ -7,6 +7,7 @@ from pathlib import Path
 
 from test_build_gallery import GalleryBuild
 from test_generate_challenge import _make_http_stub
+from test_participation_issue import gif, png
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -30,17 +31,29 @@ class SolicitudExtraTests(unittest.TestCase):
     def publicar(self, autor, extra=0, archivo="gato.png"):
         reto = self.week / "_extras" / str(extra) if extra else self.week
         (reto / autor).mkdir(exist_ok=True)
-        (reto / autor / archivo).touch()
+        (reto / autor / archivo).write_bytes(png() if archivo.endswith(".png") else b"")
 
-    def procesar(self, texto, login="Ana", *, fallo_lospec=False):
+    def procesar(self, texto, login="Ana", *, fallo_lospec=False, registro=""):
         http_get = _make_http_stub(
             word_response=["río", "mar", "luna", "sol"],
             random_slugs=[] if fallo_lospec else ["azul", "noche", "cielo"],
             palettes={slug: {"name": slug.title(), "colors": ["0000ff"]} for slug in ("azul", "noche", "cielo")},
         )
         return extra_issue.process_issue(
-            texto, login=login, root=self.root, http_get=http_get, rng=random.Random(0),
+            texto, login=login, root=self.root, http_get=http_get, rng=random.Random(0), record=registro,
         )
+
+    def test_una_imagen_vacia_o_ilegible_no_acredita_una_obra(self):
+        carpeta = self.week / "ana"
+        carpeta.mkdir()
+        for nombre, contenido in [("a.png", b""), ("a.png", png()[:24]), ("a.jpeg", b"texto"),
+                                  ("a.webp", b"RIFF1234WEBP"), ("a.gif", gif()[:10])]:
+            with self.subTest(nombre=nombre, longitud=len(contenido)):
+                (carpeta / nombre).write_bytes(contenido)
+                self.assertEqual(self.procesar(solicitud(1)).status, "rejected")
+                (carpeta / nombre).unlink()
+        (carpeta / "a.gif").write_bytes(gif())
+        self.assertEqual(self.procesar(solicitud(1)).status, "created")
 
     def test_solicitud_de_una_semana_pasada_hasta_la_galeria(self):
         self.publicar("ana")
@@ -97,6 +110,36 @@ class SolicitudExtraTests(unittest.TestCase):
 
         self.assertEqual(self.procesar(texto, "sergiga").status, "created")
         self.assertEqual(self.gallery.run()["challenges"][-1]["requestedBy"], "sergiga")
+
+    def test_una_ficha_incompleta_no_ocupa_una_plaza_ni_recibe_enlace(self):
+        self.publicar("ana")
+        self.procesar(solicitud(1))
+        ruta = self.week / "_extras/1/challenge.md"
+        ficha = ruta.read_text(encoding="utf-8").splitlines()
+        for campo in ("Solicitado por", "Paleta:", "Tema:", "Fechas:", "#0000ff"):
+            with self.subTest(campo=campo):
+                ruta.write_text("\n".join(linea for linea in ficha if campo not in linea), encoding="utf-8")
+                with self.assertRaisesRegex(AssertionError, "w50/_extras/1/challenge.md"):
+                    self.gallery.run()
+                respuesta = self.procesar(solicitud(1))
+                self.assertEqual(respuesta.status, "failed")
+                self.assertNotIn("#/2026/w50/extra-1", respuesta.message)
+
+    def test_editar_la_issue_despues_del_fallo_recupera_el_destino_inicial(self):
+        self.publicar("ana")
+        fallo = self.procesar(solicitud(1), fallo_lospec=True)
+        self.assertIn("<!-- reto-extra:2026/w50/1 -->", fallo.record)
+
+        primera = self.procesar(solicitud(2), registro=fallo.record)
+        self.assertEqual(primera.status, "created")
+        self.assertFalse(primera.record)
+        self.publicar("ana", 1)
+
+        reintento = self.procesar(solicitud(2), registro=fallo.record)
+        self.assertEqual(reintento.status, "existing")
+        self.assertIn("#/2026/w50/extra-1", reintento.message)
+        self.assertFalse(reintento.record)
+        self.assertFalse((self.week / "_extras/2").exists())
 
     def test_solicitud_repetida_recupera_el_enlace_y_la_atribucion_original(self):
         self.publicar("ana")

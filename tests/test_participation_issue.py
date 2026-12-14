@@ -130,7 +130,11 @@ class ParticipationIssueTests(unittest.TestCase):
     def test_participa_directamente_en_el_extra_y_reutiliza_el_nombre_en_el_principal(self):
         extra_dir = self.repo.root / "PixelArt/2026/w50/_extras/1"
         extra_dir.mkdir(parents=True)
-        (extra_dir / "challenge.md").write_text("# Reto extra 1\n- Tema: Nube\n", encoding="utf-8")
+        (extra_dir / "challenge.md").write_text(
+            "# Reto extra 1\n- Tema: Nube\n- Fechas: 7 al 13 de diciembre\n- Solicitado por @ana\n"
+            "- Paleta: [Cielo](https://lospec.com/palette-list/cielo)\n  - Colores: `#123456`\n",
+            encoding="utf-8",
+        )
         image = f"{ASSET}img"
         result = self.process(
             issue_body(extra="1", image=f"{image} {ASSET}anim", timelapse=f"{ASSET}tl", source=f"{ASSET}zip"),

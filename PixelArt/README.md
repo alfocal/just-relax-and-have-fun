@@ -25,7 +25,7 @@ Puedes retomar cualquier semana publicada. Hay **tres Retos extra como máximo p
 1. Abre esa semana en la [galería](https://alfocal.github.io/just-relax-and-have-fun/) y busca **🎲 Generar Reto extra** al pie del Reto. El contador indica cuántos extras hay publicados. Con tres verás **✅ Todos los Retos generados**.
 2. Comprueba que tienes una Obra publicada en el Reto que indica la galería. Cuenta cualquiera de las tres vías de entrega cuando la Obra llegue a `main`. Una Pull Request pendiente todavía no cuenta.
 3. Pulsa el botón y confirma la solicitud en GitHub. El formulario ya lleva la semana y el número del siguiente extra, independientemente de la pestaña que tengas abierta. El bot comprueba la cuenta que abre la issue y su carpeta de Autor, aunque la cuenta carezca de permiso de escritura. La carpeta `sgarcia`, por ejemplo, corresponde a `sergiga`.
-4. El bot responde en la issue con el enlace a la pestaña del Reto extra tras el despliegue. Si dos personas piden el mismo extra a la vez, ambas reciben el mismo enlace. La ficha conserva la primera solicitud publicada.
+4. El bot registra en un comentario la semana y el número de extra. Tras el despliegue responde en la issue con el enlace a la pestaña del Reto extra. Si dos personas piden el mismo extra a la vez, ambas reciben el mismo enlace. La ficha conserva la primera solicitud publicada.
 
 | Para pedir | Publica una Obra en |
 | --- | --- |

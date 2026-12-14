@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      issues: read
+      issues: write
     outputs:
       status: ${{ steps.request.outputs.status }}
       message: ${{ steps.request.outputs.message }}
@@ -55,6 +55,10 @@ jobs:
             exit 0
           fi
           printf '%s' "$ISSUE_BODY" > "$RUNNER_TEMP/issue.md"
+          # Solo cuentan los registros que dejó el bot, incluso al relanzar el evento original.
+          record="$RUNNER_TEMP/solicitud.md"
+          gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | .body | select(startswith("<!-- reto-extra:"))' > "$record"
           result="$RUNNER_TEMP/resultado.json"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -65,7 +69,11 @@ jobs:
             git fetch origin main
             git switch --detach FETCH_HEAD
             python3 scripts/extra_issue.py --body-file "$RUNNER_TEMP/issue.md" \
-              --login "$LOGIN" --result-file "$result"
+              --login "$LOGIN" --result-file "$result" --record-file "$record"
+            if [ ! -s "$record" ] && jq -e '.record != ""' "$result" > /dev/null; then
+              jq -r .record "$result" > "$record"
+              gh issue comment "$ISSUE" --body "$(cat "$record")"
+            fi
             status=$(jq -er .status "$result")
             if [ "$status" = created ]; then
               git add -- "$(jq -er '.files[0]' "$result")" "$(jq -er '.files[1]' "$result")"
