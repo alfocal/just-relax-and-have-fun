@@ -350,6 +350,31 @@ document.addEventListener('DOMContentLoaded', () => {
     return navigation;
   }
 
+  function extraRequest(challenge) {
+    // Para pedir el siguiente cuentan todos los Retos de la semana, incluso los que oculta el filtro.
+    const count = state.weeks.get(weekKey(challenge)).length - 1;
+    const footer = document.createElement('footer');
+    footer.className = 'extra-request';
+    if (count >= 3) {
+      footer.textContent = '✅ Todos los Retos generados';
+      return footer;
+    }
+
+    const previous = count ? `Reto extra ${count}` : 'Reto principal';
+    const params = new URLSearchParams({
+      template: 'reto-extra.yml',
+      semana: `${challenge.year}/${challenge.week}`,
+      extra: count + 1
+    });
+    footer.innerHTML = `
+      <span>Para pedir el extra ${count + 1} necesitas una Obra publicada en el <strong>${previous}</strong> de esta semana.</span>
+      <a class="retro-btn btn-secondary" href="${REPO_URL}/issues/new?${params}" target="_blank" rel="noopener">
+        🎲 Generar Reto extra (${count}/3)
+      </a>
+    `;
+    return footer;
+  }
+
   function createChallengeCard(challenge, challenges) {
     const card = document.createElement('section');
     card.className = 'challenge-card';
@@ -439,7 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
     }
 
-    card.appendChild(grid);
+    card.append(grid, extraRequest(challenge));
     return card;
   }
 

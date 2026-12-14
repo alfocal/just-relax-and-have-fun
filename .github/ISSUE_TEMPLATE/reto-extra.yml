@@ -1,0 +1,26 @@
+name: Generar Reto extra
+description: Pide el siguiente Reto extra compartido de una semana.
+title: "Generar Reto extra"
+labels: [reto-extra]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Comprueba la semana y el número antes de enviar la solicitud.
+        Para pedir el extra 1 necesitas una Obra publicada en el Reto principal de esa semana.
+        Para el 2 necesitas una en el extra 1 y para el 3, una en el extra 2.
+        El bot comprobará tu cuenta de GitHub y te responderá aquí con el enlace al Reto.
+  - type: input
+    id: semana
+    attributes:
+      label: Semana
+      placeholder: "2026/w50"
+    validations:
+      required: true
+  - type: input
+    id: extra
+    attributes:
+      label: Reto extra solicitado
+      description: Escribe 1, 2 o 3. Si ya existe, recibirás su enlace.
+    validations:
+      required: true

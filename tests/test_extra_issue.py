@@ -162,3 +162,43 @@ class SolicitudExtraTests(unittest.TestCase):
                 self.assertEqual(resultado.status, "rejected")
                 self.assertIn("Reto principal", resultado.message)
                 self.assertFalse((self.week / "_extras").exists())
+
+    def test_el_formulario_de_la_galeria_genera_la_solicitud_correcta(self):
+        plantilla = (ROOT / ".github/ISSUE_TEMPLATE/reto-extra.yml").read_text(encoding="utf-8")
+        valores = {"semana": "2026/w50", "extra": "1"}
+        texto = ""
+        for linea in plantilla.splitlines():
+            if linea.strip().startswith("id: "):
+                valor = valores[linea.strip()[4:]]
+            if linea.strip().startswith("label: "):
+                texto += f"### {linea.strip()[7:]}\n\n{valor}\n\n"
+
+        self.publicar("ana")
+        resultado = self.procesar(texto)
+        self.assertEqual(resultado.status, "created", resultado.message)
+        self.assertIn("#/2026/w50/extra-1", resultado.message)
+
+    def test_dos_solicitudes_de_la_ultima_plaza_y_reintento_tras_fallo_del_despliegue(self):
+        for numero in (1, 2):
+            self.publicar("ana", numero - 1)
+            self.procesar(solicitud(numero))
+        self.publicar("ana", 2)
+        self.publicar("bea", 2)
+
+        # Ambas piden el 3. Al actualizar main, Bea encuentra ya el de Ana.
+        peticion = solicitud(3)
+        primera = self.procesar(peticion, "ana")
+        segunda = self.procesar(peticion, "bea", fallo_lospec=True)
+        # Tras un despliegue fallido, la primera issue también puede recuperar el enlace.
+        reintento = self.procesar(peticion, "ana", fallo_lospec=True)
+        self.assertEqual(primera.status, "created")
+        for respuesta in (primera, segunda, reintento):
+            self.assertIn("#/2026/w50/extra-3", respuesta.message)
+        for respuesta in (segunda, reintento):
+            self.assertEqual(respuesta.status, "existing")
+            self.assertFalse(respuesta.files)
+        datos = self.gallery.run()
+        self.assertEqual(datos["totalChallenges"], 4)
+        self.assertEqual(datos["challenges"][-1]["requestedBy"], "ana")
+        self.assertCountEqual([p.name for p in (self.week / "_extras/3").iterdir()],
+                              ["challenge.md", "cielo.pal"])

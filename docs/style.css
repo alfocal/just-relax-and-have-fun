@@ -418,6 +418,28 @@ body::before {
   color: var(--color-cyan);
 }
 
+.extra-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-input);
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+.extra-request strong {
+  color: var(--text-main);
+}
+
+.extra-request a {
+  font: inherit;
+  font-weight: 700;
+}
+
 .challenge-header {
   padding: 1.25rem 1.5rem;
   border-bottom: 1px solid var(--border-color);

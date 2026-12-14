@@ -7,7 +7,7 @@ Aquí nos reunimos cada semana para practicar, experimentar y sobre todo pasarlo
 
 ## 📜 Reglas Generales del Reto
 
-Cada semana se publicará un nuevo desafío con las siguientes condiciones fijas:
+Cada semana se publica un **Reto principal** con estas reglas.
 
 | Parámetro | Regla |
 | :--- | :--- |
@@ -15,6 +15,27 @@ Cada semana se publicará un nuevo desafío con las siguientes condiciones fijas
 | **🎲 Tema** | **Una palabra** que sale **del Banco de retos o al azar**, como tema central del reto. |
 | **🎨 Paleta de color** | **Una paleta de [Lospec](https://lospec.com/palette-list)** que sale **del Banco de retos o al azar** ([Lospec Random Palette](https://lospec.com/palette-list/random)). *(Solo se pueden usar los colores de dicha paleta)*. |
 | **📅 Frecuencia** | Reto semanal (renovado cada semana). |
+
+---
+
+## 🎲 Cómo pedir un Reto extra
+
+Puedes retomar cualquier semana publicada. Hay **tres Retos extra como máximo por semana**, compartidos entre todos. Cada uno conserva las fechas de la semana y el lienzo de 32 × 32 píxeles. Su Tema y su Paleta se sortean al azar sin repetir los de otros Retos. El Banco de retos y el Aviso semanal se reservan al Reto principal.
+
+1. Abre esa semana en la [galería](https://alfocal.github.io/just-relax-and-have-fun/) y busca **🎲 Generar Reto extra** al pie del Reto. El contador indica cuántos extras hay publicados. Con tres verás **✅ Todos los Retos generados**.
+2. Comprueba que tienes una Obra publicada en el Reto que indica la galería. Cuenta cualquiera de las tres vías de entrega cuando la Obra llegue a `main`. Una Pull Request pendiente todavía no cuenta.
+3. Pulsa el botón y confirma la solicitud en GitHub. El formulario ya lleva la semana y el número del siguiente extra, independientemente de la pestaña que tengas abierta. El bot comprueba la cuenta que abre la issue y su carpeta de Autor, aunque la cuenta carezca de permiso de escritura. La carpeta `sgarcia`, por ejemplo, corresponde a `sergiga`.
+4. El bot responde en la issue con el enlace a la pestaña del Reto extra tras el despliegue. Si dos personas piden el mismo extra a la vez, ambas reciben el mismo enlace. La ficha conserva la primera solicitud publicada.
+
+| Para pedir | Publica una Obra en |
+| --- | --- |
+| Extra 1 | El Reto principal de esa semana |
+| Extra 2 | El extra 1 de esa semana |
+| Extra 3 | El extra 2 de esa semana |
+
+Por ejemplo, Ana publica una Obra en el principal y pide el extra 1. Bea puede participar directamente en ese extra y pedir el 2. Para pedir el 3, cualquiera de las dos tendrá que publicar una Obra en el 2. Una sola persona también puede pedir los tres en orden.
+
+Si el bot indica que falta una Obra, publícala y edita la issue. Si falla el sorteo o el despliegue, edita igualmente la misma issue **sin cambiar la semana ni el número**. Un sorteo fallido deja libre la plaza. Si el Reto ya se guardó, se vuelve a desplegar sin repetir el sorteo.
 
 ---
 

@@ -25,7 +25,7 @@ El objetivo principal no es competir, sino tener una excusa divertida y sin pres
 
 ## 🌟 Reglas Rápidas del Reto
 
-Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt/):
+Cada lunes se publica el **Reto principal** en la carpeta [`PixelArt/`](PixelArt/):
 
 ```
        ┌────────────────────────────────────────────────────────┐
@@ -38,6 +38,16 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
 
 > 📖 **Consulta la normativa completa, la plantilla semanal y consejos de exportación en:**
 > 👉 [**PixelArt/README.md (Guía y Reglas Oficiales)**](PixelArt/README.md)
+
+---
+
+## 🎲 Generar Reto extra
+
+Cada semana, incluso una pasada, admite hasta **tres Retos extra compartidos**. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/) pulsa **🎲 Generar Reto extra** y confirma en GitHub la semana y el número que aparecen en la solicitud. El contador indica cuántos hay publicados. El bot te responderá en la issue con el enlace al Reto.
+
+Para pedir el extra 1 necesitas una Obra en el Reto principal de esa semana. Para el 2 necesitas una en el extra 1 y para el 3, una en el extra 2. Cuenta desde que se publica en `main`, también por Pull Request. Puedes solicitarlo aunque no tengas permiso de escritura. Para **participar** en cualquier Reto ya publicado basta con elegir su pestaña.
+
+Si el sorteo o el despliegue falla, edita la misma issue sin cambiar la semana ni el número. Si el Reto ya se guardó, el bot recuperará su enlace. Consulta las [reglas de los Retos extra](PixelArt/README.md#-cómo-pedir-un-reto-extra).
 
 ---
 
@@ -94,10 +104,12 @@ Disponemos de un visor interactivo publicado con GitHub Pages donde puedes ver t
 just-relax-and-have-fun/
 ├── .github/
 │   └── ISSUE_TEMPLATE/
+│       ├── reto-extra.yml            # Solicitud de un Reto extra
 │       ├── participar.yml             # Formulario para participar por issue
 │       └── proponer-tema-o-paleta.yml # Formulario para proponer un Tema o una Paleta al Banco de retos
 ├── .github/workflows/
 │   ├── deploy-pages.yml           # Despliegue a GitHub Pages
+│   ├── extra-issue.yml            # Publica el Reto extra y responde tras el despliegue
 │   ├── participation-issue.yml    # Publica la obra de una issue de participación
 │   ├── validate-submissions.yml   # Revisión automática de cada Pull Request y de cada push a main
 │   ├── commit-palettes.yml        # Guarda el .pal de los Retos editados a mano
@@ -111,6 +123,7 @@ just-relax-and-have-fun/
 ├── scripts/
 │   ├── build_gallery.py       # Generador del índice de obras y validador de las obras
 │   ├── generate_challenge.py  # Generador semanal de challenge.md y la Paleta descargable
+│   ├── extra_issue.py         # Comprueba la Obra anterior, sortea y valida el Reto extra
 │   ├── participation_issue.py # Coloca y revisa la obra de una issue de participación
 │   ├── weekly_release.py      # Título, notas y .pal de la Release de cada semana
 │   ├── bank.py                # Banco de retos: lectura, escritura y lo que ya salió en un Reto
