@@ -483,6 +483,7 @@ def build_gallery():
     now = datetime.now(timezone.utc)
     gallery_data = {
         "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "totalWeeks": sum(c["extra"] == 0 for c in challenges),
         "totalChallenges": len(challenges),
         "totalSubmissions": sum(len(c["submissions"]) for c in challenges),
         "totalArtworks": sum(len(s["artworks"]) for c in challenges for s in c["submissions"]),
@@ -502,7 +503,7 @@ def build_gallery():
 
     print(f"✅ Índice generado en {DATA_FILE}")
     print(f"📡 Feed de los Retos generado en {FEED_FILE}")
-    print(f"📊 Estadísticas: {gallery_data['totalChallenges']} retos, {gallery_data['totalArtworks']} obras.")
+    print(f"📊 Estadísticas: {gallery_data['totalWeeks']} semanas, {gallery_data['totalChallenges']} Retos, {gallery_data['totalArtworks']} Obras.")
 
     print_problems()
     return sum(1 for level, _, _ in problems if level == "error")

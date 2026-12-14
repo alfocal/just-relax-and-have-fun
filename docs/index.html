@@ -78,15 +78,19 @@
       </div>
     </header>
 
-    <!-- Stats Bar -->
+    <!-- Totales de la galería -->
     <section class="stats-bar">
       <div class="container stats-container">
         <div class="stat-pill">
-          <span class="stat-label">Semanas activas</span>
+          <span class="stat-label">Semanas</span>
+          <span class="stat-value" id="stat-weeks">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Retos</span>
           <span class="stat-value" id="stat-challenges">0</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">Obras subidas</span>
+          <span class="stat-label">Obras</span>
           <span class="stat-value" id="stat-artworks">0</span>
         </div>
         <div class="stat-pill">
@@ -104,7 +108,7 @@
     <section class="filters-bar">
       <div class="container filters-container">
         <div class="search-box">
-          <input type="text" id="search-input" placeholder="🔍 Buscar por tema, usuario o semana..." autocomplete="off">
+          <input type="text" id="search-input" placeholder="🔍 Buscar Tema, Paleta, Autor, Obra o semana…" aria-label="Buscar por Tema, Paleta, Autor, Obra, semana o año" autocomplete="off">
         </div>
         <div class="filter-actions">
           <select id="filter-week" class="retro-select">
