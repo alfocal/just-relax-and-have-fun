@@ -1,6 +1,6 @@
 name: Guardar paletas de los retos
 
-# Al publicar o cambiar un challenge.md, guarda en el repositorio el .pal de esa semana
+# Al publicar o cambiar un challenge.md, guarda en el repositorio el .pal de ese Reto
 on:
   push:
     branches:
@@ -36,7 +36,10 @@ jobs:
 
       - name: Subir las paletas nuevas o cambiadas
         run: |
-          git add -A -- ':(glob)PixelArt/[0-9]*/w*/*.pal'
+          # Puede no haber extras todavía. Incluye también las Paletas retiradas, sin tocar las carpetas de Autor.
+          git ls-files -z --cached --others --exclude-standard -- \
+            ':(glob)PixelArt/[0-9]*/w*/*.pal' ':(glob)PixelArt/[0-9]*/w*/_extras/[1-3]/*.pal' |
+            git update-index --add --remove -z --stdin
           if git diff --cached --quiet; then
             echo "Las paletas ya están al día."
             exit 0

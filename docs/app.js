@@ -19,12 +19,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const FOLDER_PLACEHOLDER = 'tu-carpeta';
   // Carpeta válida: letras, números, «-», «_» y «.», sin empezar por punto (nada de «/» ni «..»)
   const FOLDER_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
-  // Ruta de la semana de un Reto en la dirección: #/2026/w50 (es su enlace público)
-  const WEEK_ROUTE_RE = /^#\/(\d{4})\/w(\d{1,2})\/?$/i;
+  // El enlace histórico abre el principal. Un extra añade, por ejemplo, /extra-1.
+  const WEEK_ROUTE_RE = /^#\/(\d{4})\/w(\d{1,2})(?:\/extra-([1-3]))?\/?$/i;
 
   const state = {
     challenges: [],
     selectedWeek: 'all',
+    selectedExtra: 0,
     selectedAuthor: 'all',
     searchQuery: '',
     currentModalItem: null,
@@ -147,8 +148,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Semanas
     filterWeek.innerHTML = '<option value="all">Todas las semanas</option>';
     state.challenges.forEach(c => {
+      if (c.extra) return;
       const opt = document.createElement('option');
-      opt.value = `${c.year}-${c.week}`;
+      opt.value = weekKey(c);
       opt.textContent = `${c.week.toUpperCase()} (${c.year}) - ${c.theme || 'Reto'}`;
       filterWeek.appendChild(opt);
     });
@@ -173,6 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function setupEventListeners() {
     filterWeek.addEventListener('change', (e) => {
       state.selectedWeek = e.target.value;
+      state.selectedExtra = 0;
       // Cada semana elegida es una entrada del historial: atrás y adelante las recorren
       history.pushState(null, '', urlForWeek(state.selectedWeek));
       renderGallery();
@@ -238,37 +241,33 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Clave del filtro de semanas ('2026-w50') que pide la dirección, o 'all' si no pide
-  // ninguna, está mal formada o la semana no existe
-  function weekFromLocation() {
-    const match = WEEK_ROUTE_RE.exec(window.location.hash);
-    if (!match) return 'all';
-    const year = Number(match[1]);
-    const week = Number(match[2]);
-    const challenge = state.challenges.find(c =>
-      Number(c.year) === year && Number(String(c.week).replace(/^w/i, '')) === week);
-    return challenge ? `${challenge.year}-${challenge.week}` : 'all';
+  function weekKey(challenge) {
+    return `${challenge.year}-${challenge.week}`;
   }
 
-  // Dirección de la página con la ruta de una semana; con 'all', sin ruta. Es relativa
-  // a la página, así que vale igual en preview.py y bajo /just-relax-and-have-fun/
-  function urlForWeek(weekKey) {
+  // La ruta es relativa a la página para funcionar también bajo /just-relax-and-have-fun/.
+  function urlForWeek(key, extra = 0) {
     const base = window.location.pathname + window.location.search;
-    if (weekKey === 'all') return base;
-    const [year, week] = weekKey.split('-');
-    return `${base}#/${year}/${week}`;
+    if (key === 'all') return base;
+    const [year, week] = key.split('-');
+    return `${base}#/${year}/${week}${extra ? '/extra-' + extra : ''}`;
   }
 
-  // Lleva la semana de la dirección al filtro. Si la ruta no lleva a ninguna semana,
-  // la quita de la dirección (sin crear otra entrada del historial). Devuelve si cambió.
+  // Si la ruta no lleva a ningún Reto, vuelve a todas las semanas sin añadir historial.
   function applyWeekRoute() {
-    const weekKey = weekFromLocation();
-    if (window.location.hash && weekKey === 'all') {
+    const match = WEEK_ROUTE_RE.exec(window.location.hash);
+    const challenge = match && state.challenges.find(c =>
+      Number(c.year) === Number(match[1]) && c.weekNumber === Number(match[2]) &&
+      (c.extra || 0) === Number(match[3] || 0));
+    if (window.location.hash && !challenge) {
       history.replaceState(null, '', urlForWeek('all'));
     }
-    filterWeek.value = weekKey;
-    if (weekKey === state.selectedWeek) return false;
-    state.selectedWeek = weekKey;
+    const key = challenge ? weekKey(challenge) : 'all';
+    const extra = challenge?.extra || 0;
+    filterWeek.value = key;
+    if (key === state.selectedWeek && extra === state.selectedExtra) return false;
+    state.selectedWeek = key;
+    state.selectedExtra = extra;
     return true;
   }
 
@@ -277,10 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filteredChallenges = state.challenges.filter(c => {
       // Filtro de semana
-      if (state.selectedWeek !== 'all') {
-        const weekKey = `${c.year}-${c.week}`;
-        if (weekKey !== state.selectedWeek) return false;
-      }
+      if (state.selectedWeek !== 'all' && weekKey(c) !== state.selectedWeek) return false;
 
       // Si hay filtro de autor o búsqueda, comprobamos si algún submission coincide
       const matchesAuthor = state.selectedAuthor === 'all' || 
@@ -316,15 +312,48 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const weeks = new Map();
     filteredChallenges.forEach(challenge => {
-      const challengeEl = createChallengeCard(challenge);
-      galleryContainer.appendChild(challengeEl);
+      const key = weekKey(challenge);
+      if (!weeks.has(key)) weeks.set(key, []);
+      weeks.get(key).push(challenge);
+    });
+    weeks.forEach(challenges => {
+      const selected = challenges.find(c => c.extra === state.selectedExtra) || challenges[0];
+      galleryContainer.appendChild(createChallengeCard(selected, challenges));
     });
   }
 
-  function createChallengeCard(challenge) {
+  function challengeTabs(selected, challenges) {
+    const navigation = document.createElement('nav');
+    navigation.className = 'challenge-tabs';
+    navigation.setAttribute('aria-label', `Retos de la semana ${selected.weekNumber} (${selected.year})`);
+    challenges.forEach(challenge => {
+      const link = document.createElement('a');
+      link.textContent = challenge.extra ? `Extra ${challenge.extra}` : 'Principal';
+      link.href = urlForWeek(weekKey(challenge), challenge.extra);
+      if (challenge === selected) link.setAttribute('aria-current', 'page');
+      // Al filtrar una semana de más abajo, el Reto seleccionado puede quedar fuera de la vista.
+      link.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (link.href === window.location.href) return;
+        history.pushState(null, '', link.href);
+        applyWeekRoute();
+        renderGallery();
+        galleryContainer.querySelector('.challenge-tabs [aria-current]')?.focus();
+      });
+      navigation.appendChild(link);
+    });
+    return navigation;
+  }
+
+  function createChallengeCard(challenge, challenges) {
     const card = document.createElement('section');
     card.className = 'challenge-card';
+    if (challenges.length > 1 || challenge.extra) {
+      card.appendChild(challengeTabs(challenge, challenges));
+    }
 
     // Header del reto
     const header = document.createElement('div');
@@ -333,7 +362,8 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="challenge-heading-group">
         <span class="week-tag">${challenge.week.toUpperCase()} · ${challenge.year}</span>
         <h2 class="challenge-theme-title">Tema: <span>${escapeHtml(challenge.theme || 'Libre')}</span></h2>
-        ${proposalMentionHtml('propuesto', challenge.proposedBy?.theme)}
+        ${mentionHtml('propuesto', challenge.proposedBy?.theme)}
+        ${mentionHtml('Solicitado', challenge.requestedBy)}
       </div>
       <div class="challenge-header-actions">
         ${challenge.dates ? `<span class="challenge-dates">📅 ${escapeHtml(challenge.dates)}</span>` : ''}
@@ -341,7 +371,11 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
     const participateBtn = header.querySelector('.btn-participate');
-    participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
+    if (challenge.extra) {
+      participateBtn.remove();
+    } else {
+      participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
+    }
     card.appendChild(header);
 
     // Barra de metadatos (Paleta Lospec)
@@ -375,7 +409,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ${escapeHtml(paletteName)} ↗
         </a>
         ${paletteCreator ? `<span class="palette-creator" title="Creador de la Paleta en Lospec">creada por ${escapeHtml(paletteCreator)}</span>` : ''}
-        ${proposalMentionHtml('propuesta', challenge.proposedBy?.palette)}
+        ${mentionHtml('propuesta', challenge.proposedBy?.palette)}
         ${paletteFile ? `
           <a href="${escapeHtml(assetUrl(paletteFile.path))}" download="${escapeHtml(paletteFile.filename)}" class="btn-icon" title="Descargar la paleta (${escapeHtml(paletteFile.filename)})">⬇️ .pal</a>
         ` : ''}
@@ -402,7 +436,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (entries.length === 0) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1; padding: 2rem 1rem;">
-          <p>Aún no hay obras subidas para esta semana. ¡Sé el primero en participar! 🎨</p>
+          <p>Aún no hay Obras para este Reto. ¡Sé el primero en participar! 🎨</p>
         </div>
       `;
     }
@@ -615,7 +649,8 @@ document.addEventListener('DOMContentLoaded', () => {
     viewControl.hidden = !MOVING_VIEWS.some(v => viewFile(artwork, v.view));
     setModalView(view);
     modalImage.alt = image.filename;
-    modalWeek.textContent = `${challenge.week.toUpperCase()} · ${challenge.year}`;
+    modalWeek.textContent = `${challenge.week.toUpperCase()} · ${challenge.year}` +
+      (challenge.extra ? ` · Extra ${challenge.extra}` : '');
     modalTitle.innerHTML = breakableName(artwork.name);
     modalAuthorName.textContent = `@${submission.author}`;
     const proposedBy = challenge.proposedBy || {};
@@ -760,12 +795,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return escapeHtml(str).replace(/([_.-])/g, '$1<wbr>');
   }
 
-  // Mención de quien hizo la Propuesta cuando el Tema o la Paleta salen del Banco de retos:
-  // «propuesto por @ana» (el Tema) o «propuesta por @bea» (la Paleta), con enlace a su perfil de GitHub
-  function proposalMentionHtml(word, user) {
+  // Perfil de quien hizo una Propuesta o solicitó un Reto extra.
+  function mentionHtml(word, user) {
     if (!user) return '';
     const profile = `https://github.com/${encodeURIComponent(user)}`;
-    return `<span class="proposal-mention" title="Propuesta del Banco de retos">${word} por <a href="${escapeHtml(profile)}" target="_blank" rel="noopener">@${escapeHtml(user)}</a></span>`;
+    return `<span class="proposal-mention">${word} por <a href="${escapeHtml(profile)}" target="_blank" rel="noopener">@${escapeHtml(user)}</a></span>`;
   }
 
   function escapeHtml(str) {

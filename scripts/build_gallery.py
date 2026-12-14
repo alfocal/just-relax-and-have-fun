@@ -44,6 +44,8 @@ HEX_COLOR_RE = re.compile(r"`(#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))`")
 # Mención de la Propuesta del Banco de retos: "- Propuesto por @ana", "- Propuesta por @bea"
 PROPOSAL_RE = re.compile(r"^[-*]?\s*propuest([oa])\s+por\s+@?([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)\b", re.IGNORECASE)
 
+REQUEST_RE = re.compile(r"^[-*]?\s*solicitado por @([A-Za-z0-9-]+)$", re.IGNORECASE)
+
 # Problemas encontrados durante la generación: (nivel, ruta relativa, mensaje)
 problems = []
 
@@ -54,6 +56,7 @@ def parse_challenge_md(filepath):
     """Extrae metadatos del challenge.md de forma robusta y flexible."""
     data = {
         "title": "Reto Pixel Art",
+        "requestedBy": None,
         "theme": "Libre",
         "dates": "",
         "palette": {
@@ -80,6 +83,11 @@ def parse_challenge_md(filepath):
     section = None
     for line in content.splitlines():
         line_str = line.strip()
+
+        request = REQUEST_RE.match(line_str)
+        if request:
+            data["requestedBy"] = request.group(1)
+            continue
 
         proposal_m = PROPOSAL_RE.match(line_str)
         if proposal_m:
@@ -148,7 +156,7 @@ def palette_file_text(colors):
     return "\n".join(lines) + "\n"
 
 def sync_palette_file(week_path, rel_dir, palette):
-    """Crea o actualiza el .pal de la semana y devuelve su entrada para data.json (None si no hay colores)."""
+    """Crea o actualiza el .pal del Reto y devuelve su entrada para data.json (None si no hay colores)."""
     week_dir = Path(week_path)
     file_info = None
     filename = None
@@ -378,6 +386,63 @@ def check_bank():
     except bank.BankError as err:
         report("error", str(err.path), f"Banco de retos mal formado: {err.reason}")
 
+def extra_directories(week_path):
+    """Solo admite fichas consecutivas a partir de un Reto principal publicado."""
+    extras = week_path / "_extras"
+    if not extras.is_dir():
+        return
+    expected = 1
+    for path in sorted(extras.iterdir()):
+        if path.name.startswith("."):
+            continue
+        if expected > 3 or path.name != str(expected):
+            report("error", path, "Usa solo las carpetas _extras/1, 2 y 3 en orden, sin saltos.")
+        elif not (week_path / "challenge.md").is_file():
+            report("error", path, "Falta la ficha del Reto principal de esta semana.")
+        elif not (path / "challenge.md").is_file():
+            report("error", path, "Falta el challenge.md del Reto extra.")
+        else:
+            yield expected, path
+            expected += 1
+
+
+def build_challenge(directory, year, week, extra, arrivals):
+    """Genera los datos de un Reto sin mezclar Paletas ni Obras de otros Retos."""
+    rel_dir = directory.relative_to(ROOT_DIR).as_posix()
+    challenge_md = directory / "challenge.md"
+    meta = parse_challenge_md(challenge_md)
+    if not challenge_md.exists():
+        report("aviso", directory, "Falta challenge.md: se usarán un tema y una paleta genéricos.")
+        meta["palette"]["file"] = None
+    else:
+        meta["palette"]["file"] = sync_palette_file(directory, rel_dir, meta["palette"])
+
+    submissions = []
+    for path in sorted(directory.iterdir()):
+        author = path.name
+        if not path.is_dir() or author.startswith("."):
+            continue
+        if author.lower() == "_extras":
+            if extra or author != "_extras":
+                report("error", path, "El nombre _extras se reserva para los Retos extra de la semana.")
+            continue
+        if DUPLICATE_DIR_RE.search(author):
+            report("aviso", path, "Carpeta ignorada: parece una copia duplicada.")
+            continue
+        submission = build_submission(author, path, f"{rel_dir}/{author}", arrivals)
+        if submission:
+            submissions.append(submission)
+
+    return {
+        **meta,
+        "year": year,
+        "week": week,
+        "weekNumber": int(re.sub(r"\D", "", week) or 0),
+        "extra": extra,
+        "submissions": submissions,
+    }
+
+
 def build_gallery():
     """Genera docs/data.json y docs/feed.xml, y devuelve el número de errores encontrados."""
     print("🎨 Construyendo índice de la galería Pixel Art...")
@@ -403,50 +468,17 @@ def build_gallery():
                        key=lambda x: int(re.sub(r"\D", "", x) or 0), reverse=True)
 
         for week in weeks:
-            week_path = os.path.join(year_path, week)
-            challenge_md = os.path.join(week_path, "challenge.md")
-            meta = parse_challenge_md(challenge_md)
-            if not os.path.exists(challenge_md):
-                report("aviso", week_path, "Falta challenge.md: se usarán un tema y una paleta genéricos.")
-                meta["palette"]["file"] = None
-            else:
-                meta["palette"]["file"] = sync_palette_file(week_path, f"PixelArt/{year}/{week}", meta["palette"])
-
-            week_num = int(re.sub(r"\D", "", week) or 0)
-            challenge_entry = {
-                "year": year,
-                "week": week,
-                "weekNumber": week_num,
-                "title": meta.get("title") or f"Reto Semana {week_num} ({year})",
-                "theme": meta.get("theme") or "Tema semanal",
-                "dates": meta.get("dates") or "",
-                "palette": meta.get("palette"),
-                "proposedBy": meta["proposedBy"],
-                "submissions": []
-            }
-
-            # Buscar autores dentro de la semana
-            subdirs = sorted([
-                s for s in os.listdir(week_path)
-                if os.path.isdir(os.path.join(week_path, s))
-                and not s.startswith(".")
-            ])
-
-            for author in subdirs:
-                author_path = os.path.join(week_path, author)
-                if DUPLICATE_DIR_RE.search(author):
-                    report("aviso", author_path, "Carpeta ignorada: parece una copia duplicada.")
-                    continue
-                submission = build_submission(author, author_path, f"PixelArt/{year}/{week}/{author}", arrivals)
-                if submission:
-                    challenge_entry["submissions"].append(submission)
-
-            challenges.append(challenge_entry)
-            if os.path.exists(challenge_md) and iso_week_exists(year, week_num):
+            week_path = Path(year_path) / week
+            principal = build_challenge(week_path, year, week, 0, arrivals)
+            challenges.append(principal)
+            if (week_path / "challenge.md").is_file() and iso_week_exists(year, principal["weekNumber"]):
                 feed_challenges.append({
-                    **challenge_entry,
+                    **principal,
                     "arrivedAt": arrivals.get(f"PixelArt/{year}/{week}/challenge.md"),
                 })
+
+            for extra, directory in extra_directories(week_path):
+                challenges.append(build_challenge(directory, year, week, extra, arrivals))
 
     now = datetime.now(timezone.utc)
     gallery_data = {

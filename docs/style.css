@@ -391,6 +391,33 @@ body::before {
   overflow: hidden;
 }
 
+.challenge-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.challenge-tabs a {
+  flex: 1 1 auto;
+  max-width: 9rem;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.65rem 0.35rem;
+  color: var(--text-main);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.challenge-tabs a:hover,
+.challenge-tabs a[aria-current] {
+  background: var(--bg-input);
+  border-color: var(--color-cyan);
+  color: var(--color-cyan);
+}
+
 .challenge-header {
   padding: 1.25rem 1.5rem;
   border-bottom: 1px solid var(--border-color);
