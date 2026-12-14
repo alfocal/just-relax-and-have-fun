@@ -1,7 +1,7 @@
 # 🏆 Reto Pixel Art - Semana 51 (2026)
 
 - **📅 Fechas:** 14 Diciembre 2026 - 20 Diciembre 2026
-- **💡 Tema:** **Coconspirador**
+- **💡 Tema:** **Análisis**
 - **📏 Tamaño:** 32 × 32 píxeles
 - **🎨 Paleta:** [TY - Old Mansion 8](https://lospec.com/palette-list/ty-old-mansion-8) (8 colores)
   - Creador de la paleta: Toby_Yasha
