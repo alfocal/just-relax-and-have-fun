@@ -332,6 +332,23 @@ class LineaDeComandosTest(unittest.TestCase):
         self.assertIn("El Tema «iglesia» ya salió en un Reto.", comentario)
         self.assertIn("`aceptada`", comentario)
 
+    def test_un_tema_o_paleta_de_un_extra_se_rechaza_sin_modificar_el_banco(self):
+        extra = self.root / "PixelArt/2026/w50/_extras/1"
+        extra.mkdir(parents=True)
+        (extra / "challenge.md").write_text(
+            "- **Tema:** **Estación espacial**\n"
+            "- **Paleta:** [Resurrect 64](https://lospec.com/palette-list/resurrect-64)\n",
+            encoding="utf-8",
+        )
+        for tipo, valor in [("Tema", "ESTACION  espacial"), ("Paleta", "Resurrect-64")]:
+            with self.subTest(tipo=tipo):
+                code, comentario = self.ejecutar(
+                    cuerpo(tipo, valor), http_get=lospec_falso({"Resurrect-64": RESURRECT}),
+                )
+                self.assertEqual(code, proposals.EXIT_REJECTED)
+                self.assertIn("ya salió en un Reto", comentario)
+                self.assertEqual((self.root / bank.BANK_PATH).read_text(encoding="utf-8"), self.banco_antes)
+
     def test_una_paleta_usada_en_un_reto_publicado_tambien_se_rechaza(self):
         code, comentario = self.ejecutar(
             cuerpo("Paleta", "homey-honey-12"),
