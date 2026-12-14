@@ -371,11 +371,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
     const participateBtn = header.querySelector('.btn-participate');
-    if (challenge.extra) {
-      participateBtn.remove();
-    } else {
-      participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
-    }
+    participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
     card.appendChild(header);
 
     // Barra de metadatos (Paleta Lospec)
@@ -539,12 +535,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Hoja de participación: pide la carpeta del Autor, la recuerda y ofrece dos vías:
-  // la página de subida de GitHub en main, ya en la carpeta de la semana más la del Autor
+  // la página de subida de GitHub en main, ya en la carpeta del Autor dentro del Reto
   // (GitHub admite así una carpeta que aún no existe), o el formulario de issue
-  // participar.yml con la semana y la carpeta rellenadas por URL (un bot publica la Obra)
+  // participar.yml con la semana, el extra y la carpeta por URL (un bot publica la Obra)
   function cleanFolder(value) {
     const folder = String(value || '').trim().replace(/^@+/, '');
     if (!folder) return { ok: true, folder: '' };
+    if (folder.toLowerCase() === '_extras') {
+      return { ok: false, folder: '', error: 'La carpeta _extras está reservada. Usa tu carpeta de Autor.' };
+    }
     return FOLDER_PATTERN.test(folder) ? { ok: true, folder } : { ok: false, folder: '' };
   }
 
@@ -566,13 +565,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function uploadUrl(challenge, folder) {
-    const path = ['PixelArt', challenge.year, challenge.week, folder || FOLDER_PLACEHOLDER];
+    const path = ['PixelArt', challenge.year, challenge.week];
+    if (challenge.extra) path.push('_extras', challenge.extra);
+    path.push(folder || FOLDER_PLACEHOLDER);
     return `${REPO_URL}/upload/main/${path.map(part => encodeURIComponent(String(part))).join('/')}`;
   }
 
   // Los parámetros son los `id` de los campos del formulario; sin carpeta, el bot usa el usuario de GitHub
   function issueUrl(challenge, folder) {
     const params = new URLSearchParams({ template: 'participar.yml', semana: `${challenge.year}/${challenge.week}` });
+    if (challenge.extra) params.set('extra', challenge.extra);
     if (folder) params.set('carpeta', folder);
     return `${REPO_URL}/issues/new?${params}`;
   }
@@ -585,15 +587,16 @@ document.addEventListener('DOMContentLoaded', () => {
     participationStatus.classList.toggle('error', !check.ok);
     participationStatus.textContent = check.ok
       ? 'Se guarda en este navegador para la próxima vez.'
-      : 'Escribe solo el nombre de la carpeta: letras, números, guiones, guiones bajos y puntos.';
+      : check.error || 'Escribe solo el nombre de la carpeta: letras, números, guiones, guiones bajos y puntos.';
     return check;
   }
 
   function openParticipation(challenge, trigger) {
     participationChallenge = challenge;
     participationTrigger = trigger;
+    const destination = challenge.extra ? `Reto extra ${challenge.extra}` : 'Reto principal';
     participationWeek.textContent =
-      `Subirás tu obra a la carpeta de la semana ${challenge.weekNumber || challenge.week.slice(1)} (${challenge.year}), dentro de tu carpeta de autor.`;
+      `Subirás tu Obra al ${destination} de la semana ${challenge.weekNumber} (${challenge.year}), con el Tema «${challenge.theme}».`;
     participationFolder.value = readSavedFolder();
     updateParticipation();
     participationSheet.showModal();

@@ -43,9 +43,10 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
 
 ## 🚀 Cómo Participar
 
-1. **Revisa el reto semanal:** Consulta la [Galería Web](https://alfocal.github.io/just-relax-and-have-fun/) o lee el `challenge.md` de la carpeta `PixelArt/<año>/w<semana>/`.
-2. **Crea tu obra:** Dibuja a **32x32 px** usando únicamente los colores de la paleta indicada. Puedes descargarla desde la galería (**⬇️ .pal**) e importarla en tu editor.
-3. **Súbela.** Tus archivos van en tu carpeta de autor (normalmente, tu usuario de GitHub) dentro de la semana:
+1. **Elige un Reto** en la [galería](https://alfocal.github.io/just-relax-and-have-fun/). Puedes entrar directamente en cualquier Reto extra publicado, incluso de una semana pasada, sin haber participado en los anteriores.
+2. **Crea tu Obra** a **32 × 32 px** con el Tema y la Paleta de esa pestaña. Descarga la Paleta con **⬇️ .pal** e impórtala en tu editor.
+3. **Súbela a tu carpeta de Autor** dentro del Reto elegido. Normalmente se llama como tu cuenta de GitHub. Este ejemplo corresponde al Reto principal.
+
    ```text
    PixelArt/
    └── 2026/
@@ -56,14 +57,13 @@ Cada semana tenemos un nuevo reto publicado en la carpeta [`PixelArt/`](PixelArt
                ├── mi_dibujo_timelapse.gif  <-- Timelapse del proceso (opcional)
                └── mi_dibujo.aseprite       <-- Archivo de trabajo editable (opcional)
    ```
-   ¿Más de un diseño esa semana? Ponlos todos en tu carpeta, cada uno con su nombre y su archivo fuente con el mismo nombre (`gato.png` + `gato.aseprite`, `perro.png` + `perro.aseprite`).
+   Si Bea empieza por el **Reto extra 1** de esa semana, su Obra va en `PixelArt/2026/w42/_extras/1/bea/`. Puede usar el mismo nombre de archivo en otro Reto. Dentro de un mismo Reto, cada Obra necesita un nombre distinto.
 
-   Hay tres formas de subirlos:
-   - **Desde la galería (sin Git):** pulsa **✏️ Participa** en la semana del reto, escribe tu carpeta (la galería la recuerda en tu navegador) y pulsa **Subir archivos en GitHub**. Se abre la página de subida de GitHub ya en tu carpeta, aunque aún no exista: arrastra la imagen, el `.aseprite` y el timelapse, y confirma el commit en `main`. Si no eres colaborador del repositorio, GitHub te ofrecerá proponer el cambio en una Pull Request.
-   - **Por issue (cómodo desde el móvil o el iPad):** en la misma hoja de **✏️ Participa**, pulsa **Participar por issue**. Se abre un formulario con la semana y tu carpeta ya rellenas: ponle nombre a tu obra, adjunta la imagen y, si quieres, el timelapse y tu `.aseprite` comprimido en un `.zip` (GitHub no admite `.aseprite` como adjunto). Un bot la coloca en tu carpeta, la revisa, la publica y cierra la issue con el enlace a la semana; si algo falla, te lo explica en la issue y basta con editarla para reintentarlo. Una obra por issue, y solo para colaboradores del repositorio.
-   - **Con una Pull Request:** crea la carpeta en tu copia del repositorio y abre un PR con el título `W<semana> - <tu_usuario>`. Antes puedes ejecutar `python3 scripts/preview.py` para ver la galería con tu obra (más detalles en la [guía](PixelArt/README.md)).
+   - **Desde la galería**, pulsa **✏️ Participa** en la pestaña elegida, comprueba el destino, escribe tu carpeta y pulsa **Subir archivos en GitHub**. La galería recuerda tu carpeta. Arrastra los archivos y confirma el commit en `main` si eres colaborador. En otro caso, propón el cambio en una Pull Request.
+   - **Por issue**, pulsa **Participar por issue** en la misma hoja. El formulario incluye la semana, el número de extra si corresponde y tu carpeta. Ponle nombre a la Obra y adjunta la imagen. Puedes añadir el Timelapse y tu `.aseprite` comprimido en un `.zip`. El bot publica la Obra y responde con el enlace al Reto. Si algo falla, edita la issue para reintentarlo. Solo para colaboradores, una Obra por issue.
+   - **Con una Pull Request**, crea tu carpeta en el Reto elegido y abre una PR con el título `W<semana> - <tu_usuario>`. Puedes ejecutar `python3 scripts/preview.py` para ver cómo quedará la galería con tu Obra. La [guía](PixelArt/README.md) explica las tres vías en detalle.
 
-   En todos los casos se comprueba automáticamente que la galería entienda tus archivos, y tu obra aparece en la web en cuanto llega a `main`.
+   En todos los casos se comprueba automáticamente que la galería entienda tus archivos. Tu Obra aparece cuando llega a `main` y termina el despliegue.
 
 ---
 
