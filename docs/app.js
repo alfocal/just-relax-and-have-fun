@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const state = {
     challenges: [],
+    weeks: new Map(),
     selectedWeek: 'all',
     selectedExtra: 0,
     selectedAuthor: 'all',
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // DOM Elements
   const galleryContainer = document.getElementById('gallery-container');
+  const statWeeks = document.getElementById('stat-weeks');
   const statChallenges = document.getElementById('stat-challenges');
   const statArtworks = document.getElementById('stat-artworks');
   const filterWeek = document.getElementById('filter-week');
@@ -117,7 +119,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function initUI(data) {
+    // Cada semana conserva todos sus Retos aunque la búsqueda solo muestre algunos.
+    state.challenges.forEach(challenge => {
+      const key = weekKey(challenge);
+      if (!state.weeks.has(key)) state.weeks.set(key, []);
+      state.weeks.get(key).push(challenge);
+    });
+
     // Actualizar contadores
+    statWeeks.textContent = data.totalWeeks ?? state.weeks.size;
     statChallenges.textContent = data.totalChallenges || state.challenges.length;
     statArtworks.textContent = data.totalArtworks || countTotalArtworks(state.challenges);
 
@@ -147,10 +157,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function populateFilters() {
     // Semanas
     filterWeek.innerHTML = '<option value="all">Todas las semanas</option>';
-    state.challenges.forEach(c => {
-      if (c.extra) return;
+    state.weeks.forEach(([c], key) => {
       const opt = document.createElement('option');
-      opt.value = weekKey(c);
+      opt.value = key;
       opt.textContent = `${c.week.toUpperCase()} (${c.year}) - ${c.theme || 'Reto'}`;
       filterWeek.appendChild(opt);
     });
@@ -266,62 +275,55 @@ document.addEventListener('DOMContentLoaded', () => {
     const extra = challenge?.extra || 0;
     filterWeek.value = key;
     if (key === state.selectedWeek && extra === state.selectedExtra) return false;
+    // Atrás y adelante deben poder recuperar el Reto del historial aunque un
+    // filtro aplicado después lo haya ocultado.
+    if (challenge && !matchesFilters(challenge)) {
+      state.searchQuery = searchInput.value = '';
+      state.selectedAuthor = filterAuthor.value = 'all';
+    }
     state.selectedWeek = key;
     state.selectedExtra = extra;
     return true;
   }
 
+  function matchesFilters(challenge) {
+    const submissions = (challenge.submissions || []).filter(
+      sub => state.selectedAuthor === 'all' || sub.author === state.selectedAuthor
+    );
+    if (state.selectedAuthor !== 'all' && !submissions.length) return false;
+
+    const q = state.searchQuery;
+    if (!q) return true;
+    const matches = text => String(text || '').toLowerCase().includes(q);
+    return [challenge.theme, challenge.palette?.name, challenge.week, challenge.year].some(matches) ||
+      submissions.some(sub => matches(`@${sub.author}`) ||
+        (sub.artworks || []).some(art => matches(art.name)));
+  }
+
   function renderGallery() {
     galleryContainer.innerHTML = '';
+    state.weeks.forEach((week, key) => {
+      if (state.selectedWeek !== 'all' && key !== state.selectedWeek) return;
+      const challenges = week.filter(matchesFilters);
+      if (!challenges.length) return;
 
-    const filteredChallenges = state.challenges.filter(c => {
-      // Filtro de semana
-      if (state.selectedWeek !== 'all' && weekKey(c) !== state.selectedWeek) return false;
-
-      // Si hay filtro de autor o búsqueda, comprobamos si algún submission coincide
-      const matchesAuthor = state.selectedAuthor === 'all' || 
-        (c.submissions || []).some(s => s.author === state.selectedAuthor);
-      if (!matchesAuthor) return false;
-
-      // Filtro de búsqueda
-      if (state.searchQuery) {
-        const q = state.searchQuery;
-        const matchesTheme = (c.theme || '').toLowerCase().includes(q);
-        const matchesWeek = (c.week || '').toLowerCase().includes(q);
-        const matchesYear = (c.year || '').toString().includes(q);
-        const matchesPalette = (c.palette?.name || '').toLowerCase().includes(q);
-        const matchesSubmissions = (c.submissions || []).some(s => 
-          s.author.toLowerCase().includes(q) || 
-          (s.artworks || []).some(art => art.name.toLowerCase().includes(q))
-        );
-
-        if (!matchesTheme && !matchesWeek && !matchesYear && !matchesPalette && !matchesSubmissions) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    if (filteredChallenges.length === 0) {
-      galleryContainer.innerHTML = `
-        <div class="empty-state">
-          <p>👾 No se encontraron retos u obras con los filtros actuales.</p>
-        </div>
-      `;
-      return;
-    }
-
-    const weeks = new Map();
-    filteredChallenges.forEach(challenge => {
-      const key = weekKey(challenge);
-      if (!weeks.has(key)) weeks.set(key, []);
-      weeks.get(key).push(challenge);
-    });
-    weeks.forEach(challenges => {
       const selected = challenges.find(c => c.extra === state.selectedExtra) || challenges[0];
+      // Una búsqueda puede cambiar la pestaña visible. Comparte esa pestaña sin añadir
+      // una entrada al historial por cada carácter que se escribe.
+      if (key === state.selectedWeek && (selected.extra || 0) !== state.selectedExtra) {
+        state.selectedExtra = selected.extra || 0;
+        history.replaceState(null, '', urlForWeek(key, state.selectedExtra));
+      }
       galleryContainer.appendChild(createChallengeCard(selected, challenges));
     });
+
+    if (galleryContainer.children.length === 0) {
+      galleryContainer.innerHTML = `
+        <div class="empty-state">
+          <p>👾 No se encontraron Retos u Obras con los filtros actuales.</p>
+        </div>
+      `;
+    }
   }
 
   function challengeTabs(selected, challenges) {
