@@ -330,22 +330,46 @@ def _select_theme(
         return _format_theme(entry.value, preserve_case=True), entry.proposed_by, palette
 
     reserved = {bank.normalize_theme(e.value) for e in bank_themes if e.paired_palette}
-    return _random_theme(used_themes, reserved, words_file=words_file, http_get=http_get, rng=rng), None, None
+    return _random_theme(used_themes | reserved, words_file=words_file, http_get=http_get, rng=rng), None, None
 
 
-def _random_theme(used_themes: set[str], reserved: set[str], *, words_file: Path, http_get, rng: random.Random) -> str:
-    api_word = _fetch_word_from_api(used_themes | reserved, http_get=http_get)
+def _random_theme(excluded: set[str], *, words_file: Path, http_get, rng: random.Random) -> str:
+    api_word = _fetch_word_from_api(excluded, http_get=http_get)
     if api_word:
         return api_word
 
-    local_words = [w for w in _load_local_words(words_file) if bank.normalize_theme(w) not in reserved]
+    local_words = [w for w in _load_local_words(words_file) if bank.normalize_theme(w) not in excluded]
     if not local_words:
         raise RuntimeError(
             f"La API no ofreció un Tema disponible y no hay palabras de respaldo disponibles en {words_file}."
         )
-    unused = [w for w in local_words if bank.normalize_theme(w) not in used_themes]
-    pool = unused or local_words
-    return _format_theme(rng.choice(pool), preserve_case=True)
+    return _format_theme(rng.choice(local_words), preserve_case=True)
+
+
+def draw_extra(
+    root_dir: Path | str,
+    *,
+    words_file: Path | str | None = None,
+    http_get=None,
+    rng: random.Random | None = None,
+) -> tuple[str, Palette]:
+    """Sortea un Reto extra sin escribir archivos ni gastar Propuestas del Banco."""
+    used = bank.used_in_challenges(Path(root_dir) / "PixelArt")
+    challenge_bank = bank.load_bank(root_dir)
+    available_themes = bank.unused_themes(challenge_bank, used)
+    reserved_themes = {bank.normalize_theme(e.value) for e in available_themes}
+    reserved_palettes = {bank.palette_key(e.value) for e in bank.unused_palettes(challenge_bank, used)}
+    reserved_palettes.update(bank.palette_key(e.paired_palette) for e in available_themes if e.paired_palette)
+
+    getter = http_get or default_http_get
+    theme = _random_theme(
+        reserved_themes | used.themes,
+        words_file=Path(words_file) if words_file is not None else DEFAULT_WORDS_FILE,
+        http_get=getter,
+        rng=rng if rng is not None else random.Random(),
+    )
+    palette = fetch_lospec_palette(used_urls=used.palettes | reserved_palettes, http_get=getter)
+    return theme, palette
 
 
 def render_challenge_md(
@@ -355,6 +379,7 @@ def render_challenge_md(
     *,
     theme_proposer: str | None = None,
     palette_proposer: str | None = None,
+    requested_by: str | None = None,
 ) -> str:
     """Genera el Markdown de `challenge.md` con el formato oficial de la galería.
 
@@ -368,8 +393,10 @@ def render_challenge_md(
         f"# {info.title}",
         "",
         f"- **📅 Fechas:** {info.dates}",
-        f"- **💡 Tema:** **{theme}**",
     ]
+    if requested_by:
+        lines.append(f"- Solicitado por @{requested_by}")
+    lines.append(f"- **💡 Tema:** **{theme}**")
     if theme_proposer:
         lines.append(f"  - Propuesto por @{theme_proposer}")
     lines.extend([
@@ -382,7 +409,7 @@ def render_challenge_md(
         lines.append(f"  - Creador de la paleta: {palette.creator}")
     lines.extend([
         f"  - Colores (HEX): {hex_inline}",
-        "  - Restricción: Utilizar únicamente los colores de la paleta asignada para la semana.",
+        "  - Restricción: Utilizar únicamente los colores de la Paleta asignada al Reto.",
         "",
         "---",
         "",

@@ -1,0 +1,132 @@
+name: Publicar Reto extra
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions: {}
+
+concurrency:
+  group: extra-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  ISSUE: ${{ github.event.issue.number }}
+
+jobs:
+  publish:
+    # GitHub puede omitir la etiqueta si aún no existe. Solo la cuenta que abre
+    # la solicitud puede reintentarla editando la issue.
+    if: >-
+      github.event.issue.state == 'open' &&
+      github.event.sender.login == github.event.issue.user.login &&
+      !contains(github.event.issue.body, '### Nombre de la Obra') &&
+      !contains(github.event.issue.body, '### Propuesta') &&
+      (contains(github.event.issue.labels.*.name, 'reto-extra') ||
+       (contains(github.event.issue.body, '### Semana') &&
+        contains(github.event.issue.body, '### Reto extra solicitado')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      status: ${{ steps.request.outputs.status }}
+      message: ${{ steps.request.outputs.message }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Comprobar la Obra y publicar el Reto solicitado
+        id: request
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          LOGIN: ${{ github.event.issue.user.login }}
+        run: |
+          state=$(gh issue view "$ISSUE" --json state --jq .state)
+          if [ "$state" != OPEN ]; then
+            exit 0
+          fi
+          printf '%s' "$ISSUE_BODY" > "$RUNNER_TEMP/issue.md"
+          # Solo cuentan los registros que dejó el bot, incluso al relanzar el evento original.
+          record="$RUNNER_TEMP/solicitud.md"
+          gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | .body | select(startswith("<!-- reto-extra:"))' > "$record"
+          result="$RUNNER_TEMP/resultado.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Cada intento parte del main actual y de la misma solicitud. Si cambia
+          # el historial, descartamos el sorteo local y volvemos a comprobar todo.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git switch --detach FETCH_HEAD
+            python3 scripts/extra_issue.py --body-file "$RUNNER_TEMP/issue.md" \
+              --login "$LOGIN" --result-file "$result" --record-file "$record"
+            if [ ! -s "$record" ] && jq -e '.record != ""' "$result" > /dev/null; then
+              jq -r .record "$result" > "$record"
+              gh issue comment "$ISSUE" --body "$(cat "$record")"
+            fi
+            status=$(jq -er .status "$result")
+            if [ "$status" = created ]; then
+              git add -- "$(jq -er '.files[0]' "$result")" "$(jq -er '.files[1]' "$result")"
+              git commit -m "Publicar Reto extra solicitado por @$LOGIN (#$ISSUE)"
+              if ! git push origin HEAD:main; then
+                echo "::warning::No se pudo publicar el Reto extra (intento $attempt de 5)."
+                continue
+              fi
+            else
+              # Una nueva Obra o un sorteo simultáneo pueden cambiar la respuesta.
+              git fetch origin main
+              if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+                continue
+              fi
+            fi
+            jq -r '"status=\(.status)", "message=\(.message)"' "$result" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+          echo "::error::No se pudo confirmar la solicitud tras cinco intentos."
+          exit 1
+
+  # También se despliega si el Reto ya existe para recuperar despliegues fallidos.
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.status == 'created' || needs.publish.outputs.status == 'existing'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      ref: main
+
+  reply:
+    needs: [publish, deploy]
+    if: always() && (needs.publish.result == 'failure' || needs.publish.outputs.status != '')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Responder en la issue y cerrar solo tras el despliegue
+        env:
+          STATUS: ${{ needs.publish.outputs.status }}
+          MESSAGE: ${{ needs.publish.outputs.message }}
+          DEPLOY: ${{ needs.deploy.result }}
+        run: |
+          if [ "$DEPLOY" = success ]; then
+            gh issue comment "$ISSUE" --body "$MESSAGE"
+            gh issue close "$ISSUE" --reason completed
+          elif [ "$STATUS" = rejected ] || [ "$STATUS" = failed ]; then
+            gh issue comment "$ISSUE" --body "$MESSAGE"
+          elif [ "$STATUS" = created ] || [ "$STATUS" = existing ]; then
+            gh issue comment "$ISSUE" --body "El Reto extra está guardado, pero no se pudo desplegar la galería. Edita esta issue sin cambiar la semana ni el número para volver a desplegar el mismo Reto."
+          else
+            gh issue comment "$ISSUE" --body "No se pudo confirmar la publicación. Edita esta issue sin cambiar la semana ni el número para reintentar la solicitud. Si el Reto ya se guardó, lo recuperarás sin otro sorteo."
+          fi

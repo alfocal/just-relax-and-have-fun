@@ -48,6 +48,98 @@ def challenge_md(creator_line: str) -> str:
     )
 
 
+class ExtraTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.gallery = GalleryBuild(self.root)
+        self.gallery.add_challenge("2026", "w50", challenge_md(""))
+        self.week = self.root / "PixelArt/2026/w50"
+
+    def test_extra_has_its_own_requester_artworks_and_palette(self):
+        extra_md = challenge_md("  - Creador de la paleta: Sol\n").replace("Iglesia", "Luna")
+        extra_md += "- Solicitado por @ana-2\n"
+        self.gallery.add_challenge("2026", "w50/_extras/1", extra_md)
+        extra = self.week / "_extras/1"
+        (extra / "bea").mkdir()
+        (extra / "bea/luna.png").touch()
+
+        principal, first = self.gallery.run()["challenges"]
+
+        self.assertEqual((principal["extra"], principal["requestedBy"], principal["submissions"]), (0, None, []))
+        self.assertEqual((first["extra"], first["requestedBy"], first["theme"]), (1, "ana-2", "Luna"))
+        self.assertEqual(first["palette"]["creator"], "Sol")
+        self.assertEqual(first["palette"]["file"]["path"], "PixelArt/2026/w50/_extras/1/homey-honey-12.pal")
+        [submission] = first["submissions"]
+        self.assertEqual(submission["author"], "bea")
+        self.assertEqual(submission["artworks"][0]["image"]["path"], "PixelArt/2026/w50/_extras/1/bea/luna.png")
+
+        (extra / "challenge.md").write_text(extra_md.replace("Homey Honey-12", "Noche"), encoding="utf-8")
+        self.gallery.run()
+        self.assertEqual(list(extra.glob("*.pal")), [extra / "noche.pal"])
+        self.assertEqual(list(self.week.glob("*.pal")), [self.week / "homey-honey-12.pal"])
+
+    def test_three_extras_without_artworks_appear_in_order_without_changing_the_feed(self):
+        [principal] = self.gallery.run()["challenges"]
+        feed = self.root / "docs/feed.xml"
+        original = feed.read_bytes()
+
+        for n in (3, 1, 2):
+            self.gallery.add_challenge("2026", f"w50/_extras/{n}",
+                                       challenge_md("").replace("Iglesia", f"Luna {n}") + "- Solicitado por @ana\n")
+
+        challenges = self.gallery.run()["challenges"]
+        self.assertEqual(challenges[0], principal)
+        self.assertEqual([(c["extra"], c["theme"]) for c in challenges],
+                         [(0, "Iglesia"), (1, "Luna 1"), (2, "Luna 2"), (3, "Luna 3")])
+        self.assertEqual(feed.read_bytes(), original)
+
+    def test_totals_distinguish_weeks_challenges_and_artworks_without_variants(self):
+        for n in range(1, 4):
+            self.gallery.add_challenge("2026", f"w50/_extras/{n}", challenge_md("") + "- Solicitado por @ana\n")
+        for path in (self.week, self.week / "_extras/1", self.week / "_extras/2"):
+            (path / "ana").mkdir()
+            for filename in ("luna.png", "luna_8x.png", "luna.aseprite", "luna-timelapse.gif"):
+                (path / "ana" / filename).touch()
+        (self.week / "_extras/2/ana/sol.png").touch()
+
+        data = self.gallery.run()
+        self.assertEqual((data["totalWeeks"], data["totalChallenges"], data["totalArtworks"]), (1, 4, 4))
+
+        self.gallery.add_challenge("2025", "w50", challenge_md(""))
+        data = self.gallery.run()
+        self.assertEqual((data["totalWeeks"], data["totalChallenges"], data["totalArtworks"]), (2, 5, 4))
+
+    def test_un_archivo_no_puede_ocupar_el_lugar_de_la_carpeta_de_extras(self):
+        (self.week / "_extras").touch()
+        with self.assertRaisesRegex(AssertionError, "w50/_extras"):
+            self.gallery.run()
+
+    def test_reserved_folder_cannot_be_an_author_in_an_extra(self):
+        self.gallery.add_challenge("2026", "w50/_extras/1", challenge_md("") + "- Solicitado por @ana\n")
+        invalid = self.week / "_extras/1/_extras"
+        invalid.mkdir()
+        (invalid / "luna.png").touch()
+        with self.assertRaisesRegex(AssertionError, "w50/_extras/1/_extras"):
+            self.gallery.run()
+
+    def test_strict_rejects_an_extra_without_a_challenge_and_skipped_or_invalid_numbers(self):
+        for folder in ("1", "2", "4", "ana"):
+            with self.subTest(folder=folder), tempfile.TemporaryDirectory() as tmp:
+                gallery = GalleryBuild(Path(tmp))
+                gallery.add_challenge("2026", "w50", challenge_md(""))
+                if folder == "1":
+                    path = gallery.root / "PixelArt/2026/w50/_extras/1/ana"
+                    path.mkdir(parents=True)
+                    (path / "luna.png").touch()
+                else:
+                    gallery.add_challenge("2026", f"w50/_extras/{folder}", challenge_md(""))
+
+                with self.assertRaisesRegex(AssertionError, f"w50/_extras/{folder}"):
+                    gallery.run()
+
+
 class PaletteFileTests(unittest.TestCase):
     def test_manual_challenge_keeps_only_the_current_palette_at_its_download_path(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -326,8 +326,10 @@ def write_bank(root: Path, *, temas=(), paletas=(), parejas=()) -> None:
     (bank_dir / "retos.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
-def write_challenge(root: Path, year: int, week: int, theme: str, palette_slug: str) -> None:
+def write_challenge(root: Path, year: int, week: int, theme: str, palette_slug: str, *, extra=0) -> None:
     week_dir = root / "PixelArt" / str(year) / f"w{week:02d}"
+    if extra:
+        week_dir = week_dir / "_extras" / str(extra)
     week_dir.mkdir(parents=True)
     (week_dir / "challenge.md").write_text(
         f"# 🏆 Reto Pixel Art - Semana {week} ({year})\n"
@@ -343,6 +345,51 @@ LOSPEC_PALETTES = {
     "otra-banco": {"name": "Otra Banco", "author": "", "colors": ["445566"]},
     "azar-pal": {"name": "Azar Pal", "author": "", "colors": ["778899"]},
 }
+
+
+class ExtraDrawTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        write_challenge(self.root, 2025, 50, "Faro", "mar")
+        write_challenge(self.root, 2025, 50, "Volcán", "ROCA", extra=1)
+        write_bank(
+            self.root, temas=[("Sol", "ana", 11)], paletas=[("otra-banco", "bea", 12)],
+            parejas=[("Brújula", "banco-pal", "carla", 13)],
+        )
+
+    def draw(self, words, slugs, fallback=""):
+        words_file = self.root / "palabras.txt"
+        words_file.write_text(fallback, encoding="utf-8")
+        http_get = _make_http_stub(
+            word_response=words, random_slugs=slugs,
+            palettes={**LOSPEC_PALETTES, "mar": LOSPEC_PALETTES["banco-pal"], "roca": LOSPEC_PALETTES["otra-banco"]},
+        )
+        return generate_challenge.draw_extra(
+            self.root, words_file=words_file, http_get=http_get, rng=random.Random(0),
+        )
+
+    def test_una_ficha_sin_tema_no_reserva_la_palabra_libre(self):
+        (self.root / "PixelArt/2025/w50/challenge.md").write_text("# Semana 50\n", encoding="utf-8")
+        theme, _ = self.draw(["libre"], ["azar-pal"])
+        self.assertEqual(theme, "Libre")
+
+    def test_incluso_el_tema_libre_publicado_se_excluye_del_respaldo(self):
+        write_challenge(self.root, 2025, 50, "Libre", "nieve", extra=2)
+        with self.assertRaisesRegex(RuntimeError, "Tema"):
+            self.draw(["sol", "brujula"], ["azar-pal"], fallback="Faro\nVOLCAN\nBrújula\nSol\nLibre\n")
+
+    def test_descarta_principales_extras_y_reservas_incluso_conjuntas(self):
+        path = self.root / "banco/retos.json"
+        before = path.read_bytes()
+        theme, palette = self.draw(
+            ["faro", "volcan", "sol", "brujula", "luna"],
+            ["mar", "roca", "otra-banco", "banco-pal", "azar-pal"],
+        )
+
+        self.assertEqual((theme, palette.slug), ("Luna", "azar-pal"))
+        self.assertEqual(path.read_bytes(), before)
 
 
 class BankDrawTests(unittest.TestCase):
@@ -362,6 +409,16 @@ class BankDrawTests(unittest.TestCase):
         return generate_challenge.create_weekly_challenge(
             self.root, date(2026, 12, 14), http_get=http_get, rng=random.Random(seed), **kwargs
         )
+
+    def test_el_principal_falla_si_el_respaldo_solo_repite_un_extra_historico(self):
+        write_challenge(self.root, 2025, 50, "Faro", "otra-banco")
+        write_challenge(self.root, 2025, 50, "Brújula", "banco-pal", extra=1)
+        words = self.root / "palabras.txt"
+        words.write_text("BRUJULA\nFaro\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(RuntimeError, "Tema"):
+            self.generate(word_response=["brujula", "faro"], words_file=words)
+        self.assertFalse((self.root / "PixelArt/2026/w51").exists())
 
     def test_theme_comes_from_the_bank_and_the_challenge_mentions_who_proposed_it(self):
         write_bank(self.root, temas=[("Brújula", "ana", 12)])

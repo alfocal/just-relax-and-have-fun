@@ -7,7 +7,7 @@ Aquí nos reunimos cada semana para practicar, experimentar y sobre todo pasarlo
 
 ## 📜 Reglas Generales del Reto
 
-Cada semana se publicará un nuevo desafío con las siguientes condiciones fijas:
+Cada semana se publica un **Reto principal** con estas reglas.
 
 | Parámetro | Regla |
 | :--- | :--- |
@@ -15,6 +15,27 @@ Cada semana se publicará un nuevo desafío con las siguientes condiciones fijas
 | **🎲 Tema** | **Una palabra** que sale **del Banco de retos o al azar**, como tema central del reto. |
 | **🎨 Paleta de color** | **Una paleta de [Lospec](https://lospec.com/palette-list)** que sale **del Banco de retos o al azar** ([Lospec Random Palette](https://lospec.com/palette-list/random)). *(Solo se pueden usar los colores de dicha paleta)*. |
 | **📅 Frecuencia** | Reto semanal (renovado cada semana). |
+
+---
+
+## 🎲 Cómo pedir un Reto extra
+
+Puedes retomar cualquier semana publicada. Hay **tres Retos extra como máximo por semana**, compartidos entre todos. Cada uno conserva las fechas de la semana y el lienzo de 32 × 32 píxeles. Su Tema y su Paleta se sortean al azar sin repetir los de otros Retos. El Banco de retos y el Aviso semanal se reservan al Reto principal.
+
+1. Abre esa semana en la [galería](https://alfocal.github.io/just-relax-and-have-fun/) y busca **🎲 Generar Reto extra** al pie del Reto. El contador indica cuántos extras hay publicados. Con tres verás **✅ Todos los Retos generados**.
+2. Comprueba que tienes una Obra publicada en el Reto que indica la galería. Cuenta cualquiera de las tres vías de entrega cuando la Obra llegue a `main`. Una Pull Request pendiente todavía no cuenta.
+3. Pulsa el botón y confirma la solicitud en GitHub. El formulario ya lleva la semana y el número del siguiente extra, independientemente de la pestaña que tengas abierta. El bot comprueba la cuenta que abre la issue y su carpeta de Autor, aunque la cuenta carezca de permiso de escritura. La carpeta `sgarcia`, por ejemplo, corresponde a `sergiga`.
+4. El bot registra en un comentario la semana y el número de extra. Tras el despliegue responde en la issue con el enlace a la pestaña del Reto extra. Si dos personas piden el mismo extra a la vez, ambas reciben el mismo enlace. La ficha conserva la primera solicitud publicada.
+
+| Para pedir | Publica una Obra en |
+| --- | --- |
+| Extra 1 | El Reto principal de esa semana |
+| Extra 2 | El extra 1 de esa semana |
+| Extra 3 | El extra 2 de esa semana |
+
+Por ejemplo, Ana publica una Obra en el principal y pide el extra 1. Bea puede participar directamente en ese extra y pedir el 2. Para pedir el 3, cualquiera de las dos tendrá que publicar una Obra en el 2. Una sola persona también puede pedir los tres en orden.
+
+Si el bot indica que falta una Obra, publícala y edita la issue. Si falla el sorteo o el despliegue, edita igualmente la misma issue **sin cambiar la semana ni el número**. Un sorteo fallido deja libre la plaza. Si el Reto ya se guardó, se vuelve a desplegar sin repetir el sorteo.
 
 ---
 
@@ -86,17 +107,22 @@ Las obras de los participantes se irán enlazando aquí conforme se añadan medi
 
 ## 🚀 Cómo Participar y Subir tu Obra
 
-Para unirte al reto de la semana en curso:
+Elige una semana y abre la pestaña del Reto que te apetezca. Puedes participar directamente en cualquier Reto extra publicado aunque te hayas saltado los anteriores. Usa el Tema y la Paleta de esa pestaña.
 
 ### 1. Prepara tu carpeta personal
-Dentro de la carpeta de la semana correspondiente (`PixelArt/<AÑO>/w<SEMANA>/`), crea una subcarpeta con tu nombre de usuario de GitHub (si subes desde la galería, la página de subida de GitHub la crea por ti; ver el [paso 5](#5-envía-tu-obra)):
+Tu carpeta de Autor suele llamarse como tu usuario de GitHub. El nombre `_extras` está reservado. La ubicación depende del Reto elegido.
+
+- Para el **Reto principal**, crea tu carpeta en `PixelArt/<AÑO>/w<SEMANA>/`.
+- Para un **Reto extra**, créala en `PixelArt/<AÑO>/w<SEMANA>/_extras/<NÚMERO>/`. Por ejemplo, Bea puede empezar directamente en el extra 2 de la semana 42 con `PixelArt/2026/w42/_extras/2/bea/gato.png`.
+
+Si subes la Obra desde la galería, GitHub crea la carpeta por ti (ver el [paso 5](#5-envía-tu-obra)). Así quedaría una entrega en el Reto principal.
 
 ```text
 PixelArt/
 └── 2026/
     └── w42/
         ├── challenge.md
-        ├── resurrect-64.pal     <-- Paleta de la semana (para importarla en tu editor)
+        ├── resurrect-64.pal     <-- Paleta del Reto principal
         └── tu_usuario/          <-- Tu carpeta
             ├── dibujo.png       <-- Tu imagen PNG (agrandada)
             └── dibujo.aseprite  <-- Archivo fuente (opcional)
@@ -119,8 +145,8 @@ PixelArt/
   - Si quieres compartir tu proceso o capas, añade el archivo de origen de tu programa: `.aseprite`, `.psd`, `.kra`, etc.
   - Ponle el mismo nombre que a su imagen (`dibujo.png` + `dibujo.aseprite`) para que la galería sepa a qué obra pertenece.
 
-### 3. ¿Más de un diseño en la misma semana?
-¡Claro! Pon todos en tu carpeta, directamente (sin subcarpetas), cada uno con su propio nombre:
+### 3. ¿Más de una Obra en el mismo Reto?
+Puedes reutilizar un nombre en distintos Retos. Dentro de un mismo Reto, pon las Obras directamente en tu carpeta, cada una con su propio nombre.
 
 ```text
 tu_usuario/
@@ -145,9 +171,9 @@ Se abre la galería en tu navegador (`http://localhost:8000/`), igual que la web
 Hay tres vías. En todas se revisa automáticamente que la galería entienda tus archivos (por ejemplo, que cada archivo fuente tenga su imagen).
 
 **A. Desde la galería, con la página de subida de GitHub (sin Git)**
-1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), pulsa **✏️ Participa** en la semana del reto.
+1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), abre la pestaña del Reto y pulsa **✏️ Participa**. Comprueba la semana y el Reto que indica la hoja.
 2. Escribe tu carpeta de autor: normalmente tu usuario de GitHub (por ejemplo, `sgarcia` para sergiga). La galería la recuerda en tu navegador para la próxima vez.
-3. Pulsa **⬆️ Subir archivos en GitHub**. Se abre la página de subida del repositorio ya en `PixelArt/<AÑO>/w<SEMANA>/tu_carpeta/`, aunque la carpeta aún no exista.
+3. Pulsa **⬆️ Subir archivos en GitHub**. Se abre la página de subida del repositorio en tu carpeta del Reto elegido, aunque la carpeta aún no exista.
 4. Arrastra tu imagen, tu `.aseprite` y tu timelapse, con los nombres que se explican arriba.
 5. Si eres colaborador del repositorio, deja marcado *Commit directly to the `main` branch* y confirma: tu obra aparecerá en la galería en cuanto se despliegue. Si no lo eres, GitHub te ofrecerá proponer el cambio en una Pull Request.
 
@@ -157,23 +183,24 @@ Cada subida a `main` pasa la misma revisión que las Pull Requests. Si algo fall
 
 Solo para colaboradores del repositorio. Una obra por issue: si tienes dos, abre dos.
 
-1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), pulsa **✏️ Participa** en la semana del reto, escribe tu carpeta y pulsa **📱 Participar por issue**. Se abre el formulario [*Participar con una Obra*](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=participar.yml) con la semana y tu carpeta ya rellenas.
+1. En la [galería](https://alfocal.github.io/just-relax-and-have-fun/), pulsa **✏️ Participa** en la pestaña elegida, escribe tu carpeta y pulsa **📱 Participar por issue**. Se abre el formulario [*Participar con una Obra*](https://github.com/alfocal/just-relax-and-have-fun/issues/new?template=participar.yml) con la semana, el número de extra si corresponde y tu carpeta.
+   - El campo **Reto extra** vacío indica el principal. Para un extra, escribe 1, 2 o 3.
    - Si lo abres desde GitHub, la **semana** vacía es la actual (en España) y la **carpeta** vacía es tu usuario de GitHub en minúsculas. Para entregar tarde, escribe la semana del reto (`2026/w42`).
 2. Escribe el **nombre de tu obra** (por ejemplo, `gato`): así se llamarán tus archivos, aunque los adjuntos lleguen con otro nombre.
 3. Adjunta la **imagen** arrastrándola al campo (o con el botón de adjuntar en el móvil). Si también tienes la versión animada, añade su GIF en el mismo campo.
 4. Opcional: adjunta el **timelapse** (GIF) y tu **archivo fuente** comprimido en un `.zip` con un único archivo dentro (GitHub no admite `.aseprite` como adjunto; el bot lo descomprime).
-5. Envía la issue. Un bot coloca los archivos en tu carpeta (`gato.png`, `gato-timelapse.gif`, `gato.aseprite`), los revisa y los sube a `main`. Cuando termina, cierra la issue con el enlace a la semana en la galería, donde tu obra aparece en unos minutos.
+5. Envía la issue. Un bot coloca los archivos en tu carpeta (`gato.png`, `gato-timelapse.gif`, `gato.aseprite`), los revisa y los sube a `main`. Cuando termina, cierra la issue con el enlace a la pestaña del Reto, donde tu obra aparece en unos minutos.
 6. Si algo falla (una semana sin reto, un adjunto que no es una imagen, ya tienes una obra con ese nombre...), el bot te explica en la issue qué pasa y la deja abierta. Edita la issue para corregirlo y lo vuelve a intentar.
 
 Si no eres colaborador, el bot te explicará que pidas acceso o abras una Pull Request, y cerrará la issue.
 
 **C. Con una Pull Request**
 1. Crea una nueva rama en git (ej. `git checkout -b w42-tu-usuario`).
-2. Añade tu carpeta con tus archivos.
+2. Añade tu carpeta con tus archivos en el Reto elegido, según el paso 1.
 3. Haz push a tu fork o al repositorio.
 4. Abre una **Pull Request** con un título descriptivo (ej: `W42 - Obra de tu_usuario`).
 5. Si la revisión automática encuentra algún problema, verás el motivo en la propia PR.
-6. ¡Una vez revisada y aprobada, tu obra aparecerá automáticamente en la galería web!
+6. Tu Obra aparecerá en su pestaña cuando la PR se integre en `main` y termine el despliegue.
 
 ---
 

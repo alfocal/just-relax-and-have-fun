@@ -37,7 +37,7 @@ jobs:
       contents: write
     outputs:
       created: ${{ steps.generate.outputs.created }}
-      sha: ${{ steps.commit.outputs.sha }}
+      sha: ${{ steps.generate.outputs.sha }}
       palette_path: ${{ steps.generate.outputs.palette_path }}
       release_tag: ${{ steps.generate.outputs.release_tag }}
       release_title: ${{ steps.generate.outputs.release_title }}
@@ -65,7 +65,7 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Generar reto de la semana
+      - name: Generar, validar y publicar el Reto principal
         id: generate
         env:
           INPUT_DATE: ${{ inputs.date }}
@@ -82,32 +82,32 @@ jobs:
           if [ -n "$INPUT_PALETTE" ]; then
             args+=(--palette "$INPUT_PALETTE")
           fi
-          python3 scripts/generate_challenge.py "${args[@]}"
-
-      - name: Validar la galería con el reto nuevo
-        if: steps.generate.outputs.created == 'true'
-        run: |
-          python3 scripts/build_gallery.py --strict
-
-      - name: Guardar y subir el reto a main
-        id: commit
-        if: steps.generate.outputs.created == 'true'
-        env:
-          CHALLENGE_PATH: ${{ steps.generate.outputs.challenge_path }}
-          PALETTE_PATH: ${{ steps.generate.outputs.palette_path }}
-          WEEK: ${{ steps.generate.outputs.week }}
-        run: |
-          git add -- "$CHALLENGE_PATH" "$PALETTE_PATH"
-          if git diff --cached --quiet; then
-            echo "No hay cambios que subir."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "W${WEEK} - Reto de la semana ${WEEK}"
-          git pull --rebase origin main
-          git push origin HEAD:main
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # Si se publica otro Reto mientras sorteamos, sus valores ya no están libres.
+          # Solo el intento definitivo aporta sus datos a la Release.
+          result="$RUNNER_TEMP/semanal.txt"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git switch --detach FETCH_HEAD
+            : > "$result"
+            GITHUB_OUTPUT="$result" python3 scripts/generate_challenge.py "${args[@]}"
+            if grep -qx 'created=true' "$result"; then
+              python3 scripts/build_gallery.py --strict
+              week=$(sed -n 's/^week=//p' "$result")
+              git add -- "$(sed -n 's/^challenge_path=//p' "$result")" "$(sed -n 's/^palette_path=//p' "$result")"
+              git commit -m "W${week} - Reto de la semana ${week}"
+              if ! git push origin HEAD:main; then
+                echo "::warning::No se pudo publicar el Reto principal (intento $attempt de 5)."
+                continue
+              fi
+              echo "sha=$(git rev-parse HEAD)" >> "$result"
+            fi
+            cat "$result" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+          echo "::error::No se pudo publicar el Reto principal tras cinco intentos."
+          exit 1
 
       # Decide si hay que publicar la Release y en qué commit: el recién subido o,
       # si el Reto ya existía, el que añadió su challenge.md.
@@ -116,7 +116,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CREATED: ${{ steps.generate.outputs.created }}
-          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+          COMMIT_SHA: ${{ steps.generate.outputs.sha }}
           CHALLENGE_PATH: ${{ steps.generate.outputs.challenge_path }}
           TAG: ${{ steps.generate.outputs.release_tag }}
         run: |

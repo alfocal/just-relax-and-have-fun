@@ -15,6 +15,12 @@ class WeekUrlTests(unittest.TestCase):
             "https://alfocal.github.io/just-relax-and-have-fun/#/2026/w50",
         )
 
+    def test_enlace_de_un_extra_abre_su_pestana(self):
+        self.assertEqual(
+            public_urls.week_url(2027, 3, extra=2),
+            "https://alfocal.github.io/just-relax-and-have-fun/#/2027/w03/extra-2",
+        )
+
     def test_semana_de_un_digito_lleva_dos_digitos(self):
         self.assertEqual(
             public_urls.week_url(2027, 3),

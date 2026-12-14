@@ -2,7 +2,7 @@
 """
 scripts/participation_issue.py
 Participación por issue: a partir del formulario `.github/ISSUE_TEMPLATE/participar.yml`,
-descarga los adjuntos, coloca la Obra en la carpeta del Autor dentro de la semana del Reto
+descarga los adjuntos, coloca la Obra en la carpeta del Autor dentro del Reto elegido
 y la valida con el constructor de la galería en modo estricto.
 
 `process_issue()` no habla con GitHub: recibe el texto de la issue, la asociación de quien
@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from build_gallery import SOURCE_EXTENSIONS, TIMELAPSE_RE, design_name
+from build_gallery import SOURCE_EXTENSIONS, TIMELAPSE_RE, design_name, extra_path, parse_extra
 from public_urls import REPO_URL, week_url
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -45,12 +45,13 @@ GUIDE_URL = f"{REPO_URL}/blob/main/PixelArt/README.md#-cómo-participar-y-subir-
 
 # Etiquetas de los campos del formulario (los `label` de participar.yml)
 FIELD_WEEK = "Semana"
+FIELD_EXTRA = "Reto extra"
 FIELD_FOLDER = "Carpeta"
 FIELD_NAME = "Nombre de la Obra"
 FIELD_IMAGE = "Imagen"
 FIELD_TIMELAPSE = "Timelapse"
 FIELD_SOURCE = "Archivo fuente (.zip)"
-FIELDS = [FIELD_WEEK, FIELD_FOLDER, FIELD_NAME, FIELD_IMAGE, FIELD_TIMELAPSE, FIELD_SOURCE]
+FIELDS = [FIELD_WEEK, FIELD_EXTRA, FIELD_FOLDER, FIELD_NAME, FIELD_IMAGE, FIELD_TIMELAPSE, FIELD_SOURCE]
 # Lo que GitHub escribe en un campo que se deja vacío
 NO_RESPONSE = "_No response_"
 
@@ -75,7 +76,7 @@ IMAGE_SIGNATURES = [
 ]
 
 GALLERY_ERROR_RE = re.compile(r"^::error file=(.*?)::(.*)$", re.MULTILINE)
-RETRY_HINT = "Edita la issue para corregirlo (el nombre, la semana, la carpeta o los adjuntos) y lo vuelvo a intentar."
+RETRY_HINT = "Edita la issue para corregirlo (el nombre, la semana, el Reto extra, la carpeta o los adjuntos) y lo vuelvo a intentar."
 
 NOT_COLLABORATOR_MESSAGE = (
     "¡Gracias por querer participar! 🎨\n\n"
@@ -262,21 +263,30 @@ def process_issue(body, *, association, login, download, root, now):
     fields = parse_fields(body)
     problems = []
 
-    week_dir = None
+    extra_text = fields.get(FIELD_EXTRA, "")
+    extra = parse_extra(extra_text) if extra_text else 0
     parsed_week = parse_week(fields.get(FIELD_WEEK, ""), now)
     if parsed_week is None:
         problems.append(f"No entiendo la semana «{fields[FIELD_WEEK]}»: escríbela como `2026/w50` "
                         "o déjala vacía para la semana actual.")
     else:
         year, week = parsed_week
-        week_dir = find_week_dir(root, year, week)
-        if week_dir is None:
+        challenge_dir = find_week_dir(root, year, week)
+        if challenge_dir is None:
             problems.append(f"No hay ningún Reto en la semana {week} de {year}: revisa la semana "
                             "o déjala vacía para la semana actual.")
+        elif extra is None:
+            problems.append("Escribe 1, 2 o 3 en **Reto extra** o deja el campo vacío para el Reto principal.")
+        elif extra:
+            challenge_dir = extra_path(challenge_dir, extra)
+            if not (challenge_dir / "challenge.md").is_file():
+                problems.append(f"El Reto extra {extra} de la semana {week} de {year} aún no está publicado.")
 
     # La carpeta escrita se respeta tal cual; la de por defecto es el usuario en minúsculas
     folder = fields.get(FIELD_FOLDER, "").strip().lstrip("@") or login.lower()
-    if not FOLDER_RE.fullmatch(folder):
+    if folder.lower() == "_extras":
+        problems.append("La carpeta `_extras` está reservada para los Retos extra. Usa tu carpeta de Autor.")
+    elif not FOLDER_RE.fullmatch(folder):
         problems.append(f"La carpeta «{folder}» no vale: escribe solo su nombre (letras, números, `-`, `_` y `.`), "
                         "o déjala vacía para usar tu usuario de GitHub.")
 
@@ -289,7 +299,7 @@ def process_issue(body, *, association, login, download, root, now):
     if problems:
         return needs_fix(problems)
 
-    author_dir = week_dir / folder
+    author_dir = challenge_dir / folder
     rel_dir = author_dir.relative_to(root).as_posix()
     # Una Obra con el mismo nombre (aunque sea otra extensión o tamaño) se mezclaría con esta
     key = design_name(f"{name}.png").lower()
@@ -328,7 +338,7 @@ def process_issue(body, *, association, login, download, root, now):
     listing = "\n".join(f"- `{path}`" for path in placed)
     message = (
         f"¡Obra publicada! 🎉 **{name}** ya está en tu carpeta:\n\n{listing}\n\n"
-        f"Aparecerá en la galería en cuanto termine el despliegue (unos minutos): {week_url(year, week)}"
+        f"Aparecerá en la galería en cuanto termine el despliegue (unos minutos): {week_url(year, week, extra)}"
     )
     return Result(PUBLISHED, message, placed, f"W{week:02d} - {name} de {folder}")
 

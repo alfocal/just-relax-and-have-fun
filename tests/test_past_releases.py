@@ -63,6 +63,17 @@ class PlanTests(PastReleasesTestCase):
             [("2026-w42", "sha-2026-42"), ("2026-w43", "sha-2026-43"), ("2026-w44", "sha-2026-44")],
         )
 
+    def test_only_the_principal_has_a_release_even_when_the_week_has_three_extras(self):
+        principal = self.add_challenge(2026, 42, "Descanso")
+        original = self.plan()
+        for n in range(1, 4):
+            path = principal.parent / "_extras" / str(n) / "challenge.md"
+            path.parent.mkdir(parents=True)
+            path.write_text(challenge_md(42, f"Luna {n}"), encoding="utf-8")
+            self.commits[path] = f"sha-extra-{n}"
+
+        self.assertEqual(self.plan(), original)
+
     def test_skips_weeks_that_already_have_a_release(self):
         self.add_challenge(2026, 42, "Descanso")
         self.add_challenge(2026, 43, "Lluvia")

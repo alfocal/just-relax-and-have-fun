@@ -46,7 +46,7 @@
         <div class="logo-area">
           <span class="pixel-badge">👾 RETOS SEMANALES</span>
           <h1 class="pixel-title">Just Relax and Have Fun</h1>
-          <p class="subtitle">Desafíos semanales de Pixel Art.</p>
+          <p class="subtitle">Retos semanales de Pixel Art.</p>
         </div>
         <div class="header-links">
           <div class="appearance-picker">
@@ -71,22 +71,26 @@
           <a href="https://github.com/alfocal/just-relax-and-have-fun/blob/main/PixelArt/README.md" class="retro-btn btn-secondary" target="_blank" rel="noopener">
             📜 Reglas
           </a>
-          <a href="feed.xml" class="retro-btn btn-secondary" type="application/atom+xml" title="Suscríbete al feed para recibir cada Reto en tu lector">
+          <a href="feed.xml" class="retro-btn btn-secondary" type="application/atom+xml" title="Suscríbete al feed para recibir cada Reto principal en tu lector">
             📡 Feed
           </a>
         </div>
       </div>
     </header>
 
-    <!-- Stats Bar -->
+    <!-- Totales de la galería -->
     <section class="stats-bar">
       <div class="container stats-container">
         <div class="stat-pill">
-          <span class="stat-label">Semanas activas</span>
+          <span class="stat-label">Semanas</span>
+          <span class="stat-value" id="stat-weeks">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Retos</span>
           <span class="stat-value" id="stat-challenges">0</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">Obras subidas</span>
+          <span class="stat-label">Obras</span>
           <span class="stat-value" id="stat-artworks">0</span>
         </div>
         <div class="stat-pill">
@@ -104,7 +108,7 @@
     <section class="filters-bar">
       <div class="container filters-container">
         <div class="search-box">
-          <input type="text" id="search-input" placeholder="🔍 Buscar por tema, usuario o semana..." autocomplete="off">
+          <input type="text" id="search-input" placeholder="🔍 Buscar en la galería…" aria-label="Buscar por Tema, Paleta, Autor, Obra, semana o año" autocomplete="off">
         </div>
         <div class="filter-actions">
           <select id="filter-week" class="retro-select">
@@ -201,12 +205,12 @@
     </div>
   </div>
 
-  <!-- Hoja de participación: la abre el botón «Participa» de cada semana (app.js) -->
+  <!-- Hoja de participación: la abre el botón «Participa» de cada Reto (app.js) -->
   <dialog id="participation-sheet" class="participation-sheet" aria-labelledby="participation-title">
     <div class="participation-body">
       <button type="button" class="modal-close" id="participation-close" aria-label="Cerrar">&times;</button>
       <h2 class="participation-title" id="participation-title">Participa</h2>
-      <p id="participation-week">Subirás tu obra a la carpeta de la semana.</p>
+      <p id="participation-week">Subirás tu Obra al Reto elegido.</p>
       <form id="participation-form" novalidate>
         <label for="participation-folder" class="control-label">Tu carpeta <span class="participation-hint">(normalmente, tu usuario de GitHub)</span></label>
         <input id="participation-folder" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore

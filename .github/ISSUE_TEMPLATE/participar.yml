@@ -1,7 +1,7 @@
 # Participación por issue: el workflow participation-issue.yml lee este formulario con
 # scripts/participation_issue.py, que busca cada campo por su `label` (no los cambies sin
 # cambiar también FIELD_* en el script). La hoja de participación de la galería rellena
-# `semana` y `carpeta` por URL (?semana=2026/w50&carpeta=alfocal), por eso los `id`.
+# `semana`, `extra` y `carpeta` por URL (?semana=2026/w50&extra=1&carpeta=alfocal), por eso los `id`.
 name: Participar con una Obra
 description: Envía tu Obra del Reto con los archivos adjuntos (cómodo desde el móvil o el iPad). Solo para colaboradores.
 title: "Participación: "
@@ -10,7 +10,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Una **Obra** por issue. Al enviarla, un bot la coloca en tu carpeta de la semana, la revisa y la publica en la galería; si algo falla, te lo explica aquí y basta con editar la issue para volver a intentarlo.
+        Una **Obra** por issue. Al enviarla, un bot la coloca en tu carpeta del Reto, la revisa y la publica en la galería; si algo falla, te lo explica aquí y basta con editar la issue para volver a intentarlo.
 
         ¿Dudas? Lee la [guía para participar](https://github.com/alfocal/just-relax-and-have-fun/blob/main/PixelArt/README.md#-cómo-participar-y-subir-tu-obra).
   - type: input
@@ -19,6 +19,13 @@ body:
       label: Semana
       description: Semana del Reto, como `2026/w50`. Déjala vacía para la semana actual (en España); escríbela si entregas tarde.
       placeholder: "2026/w50"
+    validations:
+      required: false
+  - type: input
+    id: extra
+    attributes:
+      label: Reto extra
+      description: Para el Reto principal, deja este campo vacío. Para un Reto extra publicado, escribe su número (1, 2 o 3).
     validations:
       required: false
   - type: input

@@ -51,7 +51,7 @@ def release_for_challenge(challenge_path: Path | str) -> WeeklyRelease:
     path = Path(challenge_path)
     year, week = _year_and_week(path)
     meta = build_gallery.parse_challenge_md(str(path))
-    theme = meta["theme"]
+    theme = meta["theme"] or "Libre"
     palette = meta["palette"]
     colors = palette["colors"]
     asset_name = build_gallery.palette_download_name(palette["name"]) if colors else None
