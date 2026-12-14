@@ -39,13 +39,14 @@ def gif(frames=2):
     return data + b"\x3b"
 
 
-def issue_body(*, week="2026/w50", folder="alfocal", name="Gato", image="", timelapse="", source=""):
+def issue_body(*, week="2026/w50", extra=None, folder="alfocal", name="Gato", image="", timelapse="", source=""):
     """Cuerpo de una issue tal como lo escribe GitHub a partir del formulario de participación."""
     def value(text):
         return text or "_No response_"
+    extra_field = "" if extra is None else f"### Reto extra\n\n{value(extra)}\n\n"
     return (
         f"### Semana\n\n{value(week)}\n\n"
-        f"### Carpeta\n\n{value(folder)}\n\n"
+        f"{extra_field}### Carpeta\n\n{value(folder)}\n\n"
         f"### Nombre de la Obra\n\n{value(name)}\n\n"
         f"### Imagen\n\n{value(image)}\n\n"
         f"### Timelapse\n\n{value(timelapse)}\n\n"
@@ -125,6 +126,39 @@ class ParticipationIssueTests(unittest.TestCase):
         self.assertEqual(result.files, ["PixelArt/2026/w50/alfocal/Gato.png"])
         self.assertEqual((self.repo.root / "PixelArt/2026/w50/alfocal/Gato.png").read_bytes(), image)
         self.assertIn("https://alfocal.github.io/just-relax-and-have-fun/#/2026/w50", result.message)
+
+    def test_participa_directamente_en_el_extra_y_reutiliza_el_nombre_en_el_principal(self):
+        extra_dir = self.repo.root / "PixelArt/2026/w50/_extras/1"
+        extra_dir.mkdir(parents=True)
+        (extra_dir / "challenge.md").write_text("# Reto extra 1\n- Tema: Nube\n", encoding="utf-8")
+        image = f"{ASSET}img"
+        result = self.process(
+            issue_body(extra="1", image=f"{image} {ASSET}anim", timelapse=f"{ASSET}tl", source=f"{ASSET}zip"),
+            {image: png(), f"{ASSET}anim": gif(), f"{ASSET}tl": gif(),
+             f"{ASSET}zip": zip_of({"Gato.aseprite": b"fuente"})})
+        self.assertEqual(result.status, participation_issue.PUBLISHED, result.message)
+        self.assertIn("#/2026/w50/extra-1", result.message)
+        self.assertIn("PixelArt/2026/w50/_extras/1/alfocal/Gato.png", result.files)
+
+        # Una issue antigua sin el campo de extra sigue apuntando al principal.
+        original = self.process(issue_body(image=image), {image: png(64, 64)})
+        self.assertEqual(original.files, ["PixelArt/2026/w50/alfocal/Gato.png"])
+        # La variante añadida por Pull Request debe quedar con la Obra del extra.
+        (extra_dir / "alfocal/Gato_8x.png").write_bytes(png(256, 256))
+        principal, extra = self.repo.gallery()["challenges"]
+        [first] = principal["submissions"][0]["artworks"]
+        [second] = extra["submissions"][0]["artworks"]
+        self.assertEqual(first["image"]["path"], "PixelArt/2026/w50/alfocal/Gato.png")
+        self.assertIsNone(first["animation"])
+        self.assertIsNone(first["timelapse"])
+        self.assertEqual(first["sources"], [])
+        self.assertEqual(first["variants"], [])
+        base = "PixelArt/2026/w50/_extras/1/alfocal/Gato"
+        self.assertEqual(second["image"]["path"], base + "_8x.png")
+        self.assertEqual(second["animation"]["path"], base + ".gif")
+        self.assertEqual(second["timelapse"]["path"], base + "-timelapse.gif")
+        self.assertEqual([s["path"] for s in second["sources"]], [base + ".aseprite"])
+        self.assertEqual([v["path"] for v in second["variants"]], [base + ".png"])
 
     def test_el_timelapse_y_el_fuente_del_zip_quedan_con_la_obra_en_la_galeria(self):
         source = b"aseprite"
@@ -206,6 +240,10 @@ class ParticipationIssueTests(unittest.TestCase):
         cases = {
             "semana ilegible": (issue_body(week="la que viene", image=image), "semana"),
             "semana sin Reto": (issue_body(week="2026/w52", image=image), "ningún Reto"),
+            "extra sin publicar": (issue_body(extra="1", image=image), "Reto extra 1"),
+            "extra fuera del cupo": (issue_body(extra="4", image=image), "Reto extra"),
+            "extra con ruta": (issue_body(extra="../otro", image=image), "Reto extra"),
+            "carpeta reservada": (issue_body(folder="@_Extras", image=image), "reservada"),
             "carpeta con ruta": (issue_body(folder="../otro", image=image), "carpeta"),
             "sin nombre": (issue_body(name="", image=image), "nombre"),
             "nombre de timelapse": (issue_body(name="gato timelapse", image=image), "timelapse"),
@@ -280,13 +318,15 @@ class IssueFormTests(unittest.TestCase):
         labels = re.findall(r"^\s+label: (.+)$", template, re.MULTILINE)
         self.assertEqual(labels, participation_issue.FIELDS)
 
-    def test_la_hoja_de_participacion_rellena_la_semana_y_la_carpeta_del_formulario(self):
+    def test_la_hoja_de_participacion_rellena_la_semana_el_extra_y_la_carpeta_del_formulario(self):
         template = (ROOT_DIR / ".github/ISSUE_TEMPLATE/participar.yml").read_text(encoding="utf-8")
         app = (ROOT_DIR / "docs/app.js").read_text(encoding="utf-8")
         self.assertIn("id: semana", template)
+        self.assertIn("id: extra", template)
         self.assertIn("id: carpeta", template)
         self.assertIn("'participar.yml'", app)
         self.assertRegex(app, r"\bsemana: ")
+        self.assertIn("'extra'", app)
         self.assertIn("'carpeta'", app)
 
 

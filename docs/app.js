@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const state = {
     challenges: [],
+    weeks: new Map(),
     selectedWeek: 'all',
     selectedExtra: 0,
     selectedAuthor: 'all',
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // DOM Elements
   const galleryContainer = document.getElementById('gallery-container');
+  const statWeeks = document.getElementById('stat-weeks');
   const statChallenges = document.getElementById('stat-challenges');
   const statArtworks = document.getElementById('stat-artworks');
   const filterWeek = document.getElementById('filter-week');
@@ -117,7 +119,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function initUI(data) {
+    // Cada semana conserva todos sus Retos aunque la búsqueda solo muestre algunos.
+    state.challenges.forEach(challenge => {
+      const key = weekKey(challenge);
+      if (!state.weeks.has(key)) state.weeks.set(key, []);
+      state.weeks.get(key).push(challenge);
+    });
+
     // Actualizar contadores
+    statWeeks.textContent = data.totalWeeks ?? state.weeks.size;
     statChallenges.textContent = data.totalChallenges || state.challenges.length;
     statArtworks.textContent = data.totalArtworks || countTotalArtworks(state.challenges);
 
@@ -147,10 +157,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function populateFilters() {
     // Semanas
     filterWeek.innerHTML = '<option value="all">Todas las semanas</option>';
-    state.challenges.forEach(c => {
-      if (c.extra) return;
+    state.weeks.forEach(([c], key) => {
       const opt = document.createElement('option');
-      opt.value = weekKey(c);
+      opt.value = key;
       opt.textContent = `${c.week.toUpperCase()} (${c.year}) - ${c.theme || 'Reto'}`;
       filterWeek.appendChild(opt);
     });
@@ -266,62 +275,55 @@ document.addEventListener('DOMContentLoaded', () => {
     const extra = challenge?.extra || 0;
     filterWeek.value = key;
     if (key === state.selectedWeek && extra === state.selectedExtra) return false;
+    // Atrás y adelante deben poder recuperar el Reto del historial aunque un
+    // filtro aplicado después lo haya ocultado.
+    if (challenge && !matchesFilters(challenge)) {
+      state.searchQuery = searchInput.value = '';
+      state.selectedAuthor = filterAuthor.value = 'all';
+    }
     state.selectedWeek = key;
     state.selectedExtra = extra;
     return true;
   }
 
+  function matchesFilters(challenge) {
+    const submissions = (challenge.submissions || []).filter(
+      sub => state.selectedAuthor === 'all' || sub.author === state.selectedAuthor
+    );
+    if (state.selectedAuthor !== 'all' && !submissions.length) return false;
+
+    const q = state.searchQuery;
+    if (!q) return true;
+    const matches = text => String(text || '').toLowerCase().includes(q);
+    return [challenge.theme, challenge.palette?.name, challenge.week, challenge.year].some(matches) ||
+      submissions.some(sub => matches(`@${sub.author}`) ||
+        (sub.artworks || []).some(art => matches(art.name)));
+  }
+
   function renderGallery() {
     galleryContainer.innerHTML = '';
+    state.weeks.forEach((week, key) => {
+      if (state.selectedWeek !== 'all' && key !== state.selectedWeek) return;
+      const challenges = week.filter(matchesFilters);
+      if (!challenges.length) return;
 
-    const filteredChallenges = state.challenges.filter(c => {
-      // Filtro de semana
-      if (state.selectedWeek !== 'all' && weekKey(c) !== state.selectedWeek) return false;
-
-      // Si hay filtro de autor o búsqueda, comprobamos si algún submission coincide
-      const matchesAuthor = state.selectedAuthor === 'all' || 
-        (c.submissions || []).some(s => s.author === state.selectedAuthor);
-      if (!matchesAuthor) return false;
-
-      // Filtro de búsqueda
-      if (state.searchQuery) {
-        const q = state.searchQuery;
-        const matchesTheme = (c.theme || '').toLowerCase().includes(q);
-        const matchesWeek = (c.week || '').toLowerCase().includes(q);
-        const matchesYear = (c.year || '').toString().includes(q);
-        const matchesPalette = (c.palette?.name || '').toLowerCase().includes(q);
-        const matchesSubmissions = (c.submissions || []).some(s => 
-          s.author.toLowerCase().includes(q) || 
-          (s.artworks || []).some(art => art.name.toLowerCase().includes(q))
-        );
-
-        if (!matchesTheme && !matchesWeek && !matchesYear && !matchesPalette && !matchesSubmissions) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    if (filteredChallenges.length === 0) {
-      galleryContainer.innerHTML = `
-        <div class="empty-state">
-          <p>👾 No se encontraron retos u obras con los filtros actuales.</p>
-        </div>
-      `;
-      return;
-    }
-
-    const weeks = new Map();
-    filteredChallenges.forEach(challenge => {
-      const key = weekKey(challenge);
-      if (!weeks.has(key)) weeks.set(key, []);
-      weeks.get(key).push(challenge);
-    });
-    weeks.forEach(challenges => {
       const selected = challenges.find(c => c.extra === state.selectedExtra) || challenges[0];
+      // Una búsqueda puede cambiar la pestaña visible. Comparte esa pestaña sin añadir
+      // una entrada al historial por cada carácter que se escribe.
+      if (key === state.selectedWeek && (selected.extra || 0) !== state.selectedExtra) {
+        state.selectedExtra = selected.extra || 0;
+        history.replaceState(null, '', urlForWeek(key, state.selectedExtra));
+      }
       galleryContainer.appendChild(createChallengeCard(selected, challenges));
     });
+
+    if (galleryContainer.children.length === 0) {
+      galleryContainer.innerHTML = `
+        <div class="empty-state">
+          <p>👾 No se encontraron Retos u Obras con los filtros actuales.</p>
+        </div>
+      `;
+    }
   }
 
   function challengeTabs(selected, challenges) {
@@ -371,11 +373,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
     const participateBtn = header.querySelector('.btn-participate');
-    if (challenge.extra) {
-      participateBtn.remove();
-    } else {
-      participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
-    }
+    participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
     card.appendChild(header);
 
     // Barra de metadatos (Paleta Lospec)
@@ -539,12 +537,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Hoja de participación: pide la carpeta del Autor, la recuerda y ofrece dos vías:
-  // la página de subida de GitHub en main, ya en la carpeta de la semana más la del Autor
+  // la página de subida de GitHub en main, ya en la carpeta del Autor dentro del Reto
   // (GitHub admite así una carpeta que aún no existe), o el formulario de issue
-  // participar.yml con la semana y la carpeta rellenadas por URL (un bot publica la Obra)
+  // participar.yml con la semana, el extra y la carpeta por URL (un bot publica la Obra)
   function cleanFolder(value) {
     const folder = String(value || '').trim().replace(/^@+/, '');
     if (!folder) return { ok: true, folder: '' };
+    if (folder.toLowerCase() === '_extras') {
+      return { ok: false, folder: '', error: 'La carpeta _extras está reservada. Usa tu carpeta de Autor.' };
+    }
     return FOLDER_PATTERN.test(folder) ? { ok: true, folder } : { ok: false, folder: '' };
   }
 
@@ -566,13 +567,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function uploadUrl(challenge, folder) {
-    const path = ['PixelArt', challenge.year, challenge.week, folder || FOLDER_PLACEHOLDER];
+    const path = ['PixelArt', challenge.year, challenge.week];
+    if (challenge.extra) path.push('_extras', challenge.extra);
+    path.push(folder || FOLDER_PLACEHOLDER);
     return `${REPO_URL}/upload/main/${path.map(part => encodeURIComponent(String(part))).join('/')}`;
   }
 
   // Los parámetros son los `id` de los campos del formulario; sin carpeta, el bot usa el usuario de GitHub
   function issueUrl(challenge, folder) {
     const params = new URLSearchParams({ template: 'participar.yml', semana: `${challenge.year}/${challenge.week}` });
+    if (challenge.extra) params.set('extra', challenge.extra);
     if (folder) params.set('carpeta', folder);
     return `${REPO_URL}/issues/new?${params}`;
   }
@@ -585,15 +589,16 @@ document.addEventListener('DOMContentLoaded', () => {
     participationStatus.classList.toggle('error', !check.ok);
     participationStatus.textContent = check.ok
       ? 'Se guarda en este navegador para la próxima vez.'
-      : 'Escribe solo el nombre de la carpeta: letras, números, guiones, guiones bajos y puntos.';
+      : check.error || 'Escribe solo el nombre de la carpeta: letras, números, guiones, guiones bajos y puntos.';
     return check;
   }
 
   function openParticipation(challenge, trigger) {
     participationChallenge = challenge;
     participationTrigger = trigger;
+    const destination = challenge.extra ? `Reto extra ${challenge.extra}` : 'Reto principal';
     participationWeek.textContent =
-      `Subirás tu obra a la carpeta de la semana ${challenge.weekNumber || challenge.week.slice(1)} (${challenge.year}), dentro de tu carpeta de autor.`;
+      `Subirás tu Obra al ${destination} de la semana ${challenge.weekNumber} (${challenge.year}), con el Tema «${challenge.theme}».`;
     participationFolder.value = readSavedFolder();
     updateParticipation();
     participationSheet.showModal();
