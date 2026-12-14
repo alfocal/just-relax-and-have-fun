@@ -379,6 +379,7 @@ def render_challenge_md(
     *,
     theme_proposer: str | None = None,
     palette_proposer: str | None = None,
+    requested_by: str | None = None,
 ) -> str:
     """Genera el Markdown de `challenge.md` con el formato oficial de la galería.
 
@@ -392,8 +393,10 @@ def render_challenge_md(
         f"# {info.title}",
         "",
         f"- **📅 Fechas:** {info.dates}",
-        f"- **💡 Tema:** **{theme}**",
     ]
+    if requested_by:
+        lines.append(f"- Solicitado por @{requested_by}")
+    lines.append(f"- **💡 Tema:** **{theme}**")
     if theme_proposer:
         lines.append(f"  - Propuesto por @{theme_proposer}")
     lines.extend([
@@ -406,7 +409,7 @@ def render_challenge_md(
         lines.append(f"  - Creador de la paleta: {palette.creator}")
     lines.extend([
         f"  - Colores (HEX): {hex_inline}",
-        "  - Restricción: Utilizar únicamente los colores de la paleta asignada para la semana.",
+        "  - Restricción: Utilizar únicamente los colores de la Paleta asignada al Reto.",
         "",
         "---",
         "",
