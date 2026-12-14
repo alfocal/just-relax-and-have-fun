@@ -1,6 +1,6 @@
 """
 scripts/bank.py
-Banco de retos: Temas y Paletas propuestos de los que se sortea primero cada Reto.
+Banco de retos: Temas y Paletas propuestos para los Retos principales.
 
 Vive en `banco/retos.json`, con dos listas que empiezan vacías:
 
@@ -10,11 +10,12 @@ Vive en `banco/retos.json`, con dos listas que empiezan vacías:
     }
 
 Lo que ya ha salido en un Reto no se apunta en ningún sitio: se deduce de los
-`challenge.md` publicados (`used_in_challenges`). Lo usan el generador semanal y
+`challenge.md` publicados (`used_in_challenges`). Lo usan ambos sorteos y
 la aceptación de Propuestas (`scripts/proposals.py`), que lo escribe con `save_bank`.
 """
 
 from dataclasses import dataclass
+from itertools import chain
 import json
 from pathlib import Path
 import re
@@ -154,13 +155,14 @@ def save_bank(root_dir: Path | str, bank: Bank) -> Path:
 
 
 def used_in_challenges(pixelart_dir: Path | str) -> UsedInChallenges:
-    """Temas y Paletas que ya han salido en algún Reto, leídos de `PixelArt/<año>/<semana>/challenge.md`."""
+    """Temas y Paletas de todos los Retos principales y extra publicados."""
     themes: set[str] = set()
     palettes: set[str] = set()
-    for challenge_md in sorted(Path(pixelart_dir).glob("*/*/challenge.md")):
+    root = Path(pixelart_dir)
+    for challenge_md in chain(root.glob("*/*/challenge.md"), root.glob("*/*/_extras/[1-3]/challenge.md")):
         meta = build_gallery.parse_challenge_md(str(challenge_md))
         theme = meta.get("theme") or ""
-        if theme and theme != "Libre":
+        if theme:
             themes.add(normalize_theme(theme))
         palette_url = (meta.get("palette") or {}).get("url") or ""
         if palette_url and palette_url.rstrip("/") != LOSPEC_RANDOM_URL:
