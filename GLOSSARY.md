@@ -5,15 +5,21 @@ Proyecto de retos semanales de pixel art entre amigos, publicado como galería w
 ## Lenguaje
 
 **Reto**
-Propuesta semanal identificada por año y semana ISO, compuesta por un **Tema**, una **Paleta** y un lienzo de 32 × 32 píxeles.
+Invitación a dibujar con un **Tema** y una **Paleta** en un lienzo de 32 × 32 píxeles. En una misma semana ISO pueden convivir un **Reto principal** y hasta tres **Retos extra**.
 _Evitar_: desafío, challenge, prompt.
+
+**Reto principal**
+**Reto** que abre la semana y se identifica por el año y la semana ISO.
+
+**Reto extra**
+**Reto** adicional de una semana ya publicada, con su propio **Tema**, **Paleta** y **Obras**. Los **Retos extra** se numeran del 1 al 3 por orden de creación y se comparten entre todos los **Autores**.
 
 **Tema**
 Palabra en español que sirve de punto de partida libre del **Reto**.
 _Evitar_: temática, palabra clave, tema visual.
 
 **Paleta**
-Paleta publicada en Lospec que se asigna a un **Reto**; sus colores son los únicos permitidos en las **Obras** de esa semana.
+Paleta publicada en Lospec que se asigna a un **Reto**. Sus colores son los únicos permitidos en las **Obras** de ese **Reto**.
 _Evitar_: gama, colores, palette.
 
 **Creador de la Paleta**
@@ -29,19 +35,19 @@ Animación opcional del proceso de dibujo de una **Obra**, que la acompaña sin 
 _Evitar_: time-lapse, proceso, vídeo.
 
 **Autor**
-Persona que envía una o más **Obras**, identificada por su carpeta en el **Reto** (normalmente, su usuario de GitHub).
+Persona que envía una o más **Obras** a un **Reto**. Su carpeta de **Autor** suele llevar el nombre de su cuenta de GitHub, aunque puede tener otro nombre asociado a esa cuenta.
 _Evitar_: usuario, participante, artista.
 
 **Banco de retos**
-Colección curada de **Temas** y **Paletas** propuestos, de la que se sortea primero cada **Reto**; cuando no queda nada sin usar, el **Tema** y la **Paleta** salen al azar.
+Colección de **Propuestas** aceptadas y reservadas para los **Retos principales**. El sorteo da prioridad a los **Temas** y las **Paletas** del Banco que aún no han salido.
 _Evitar_: pool, cola, lista de propuestas.
 
 **Propuesta**
-Sugerencia de un **Tema**, una **Paleta** o ambos juntos para el **Banco de retos**, pendiente de aceptar. Cuando un **Reto** usa una **Propuesta**, menciona a quien la hizo.
+Sugerencia de un **Tema**, una **Paleta** o ambos juntos para el **Banco de retos**. Cuando un **Reto principal** usa una **Propuesta**, menciona a quien la hizo.
 _Evitar_: sugerencia, idea, petición.
 
 **Aviso semanal**
-Difusión automática de cada nuevo **Reto** a través del feed Atom y la GitHub Release semanal.
+Difusión automática de cada nuevo **Reto principal** a través del feed Atom y la GitHub Release semanal.
 _Evitar_: newsletter, notificación push.
 
 **Apariencia**
