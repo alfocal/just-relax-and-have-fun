@@ -1,7 +1,7 @@
 # 🏆 Reto Pixel Art - Semana 52 (2026)
 
 - **📅 Fechas:** 21 Diciembre 2026 - 27 Diciembre 2026
-- **💡 Tema:** **Scallywag**
+- **💡 Tema:** **Cepillo**
 - **📏 Tamaño:** 32 × 32 píxeles
 - **🎨 Paleta:** [Vaporsthetic](https://lospec.com/palette-list/vaporsthetic) (20 colores)
   - Creador de la paleta: Pixl_Arty
