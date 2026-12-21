@@ -5,9 +5,8 @@ name: Publicar reto semanal
 # y publica la GitHub Release de la semana (Aviso semanal) con el .pal adjunto.
 # Si el Reto ya existe pero le falta la Release, volver a lanzarlo la crea.
 on:
-  schedule:
-    # Todos los lunes a las 07:13 UTC (08:13 CET / 09:13 CEST en España; fuera de la hora en punto para evitar picos de cron)
-    - cron: '13 7 * * 1'
+  # Sin `schedule`: GitHub lo retrasaba casi un día. Lo lanza el Mac del autor cada lunes
+  # a las 07:15 en Madrid y lo reintenta más tarde si aún falta la Release de la semana.
   workflow_dispatch:
     inputs:
       date:

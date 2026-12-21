@@ -20,7 +20,7 @@ FEED_ID = TAG_PREFIX + "feed"
 FEED_LIMIT = 52
 ATOM_NS = "http://www.w3.org/2005/Atom"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
-# Hora del cron del workflow semanal (lunes a las 07:13 UTC)
+# Hora fija para los Retos sin llegada en Git (la del antiguo cron: lunes a las 07:13 UTC)
 PUBLISH_TIME = time(7, 13, tzinfo=timezone.utc)
 
 
@@ -29,7 +29,7 @@ def format_utc(moment):
 
 
 def challenge_published(challenge):
-    """Llegada en Git de su `challenge.md` o, si no consta, el lunes de su semana a la hora del cron."""
+    """Llegada en Git de su `challenge.md` o, si no consta, el lunes de su semana a `PUBLISH_TIME`."""
     if challenge.get("arrivedAt") is not None:
         return datetime.fromtimestamp(challenge["arrivedAt"], timezone.utc)
     monday = date.fromisocalendar(int(challenge["year"]), challenge["weekNumber"], 1)
