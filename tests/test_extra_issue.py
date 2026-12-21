@@ -34,13 +34,15 @@ class SolicitudExtraTests(unittest.TestCase):
         (reto / autor / archivo).write_bytes(png() if archivo.endswith(".png") else b"")
 
     def procesar(self, texto, login="Ana", *, fallo_lospec=False, registro=""):
+        words_file = self.root / "palabras.txt"
+        words_file.write_text("río\nsol\nmar\nluna\n", encoding="utf-8")
         http_get = _make_http_stub(
-            word_response=["río", "mar", "luna", "sol"],
             random_slugs=[] if fallo_lospec else ["azul", "noche", "cielo"],
             palettes={slug: {"name": slug.title(), "colors": ["0000ff"]} for slug in ("azul", "noche", "cielo")},
         )
         return extra_issue.process_issue(
-            texto, login=login, root=self.root, http_get=http_get, rng=random.Random(0), record=registro,
+            texto, login=login, root=self.root, http_get=http_get, rng=random.Random(0),
+            words_file=words_file, record=registro,
         )
 
     def test_una_imagen_vacia_o_ilegible_no_acredita_una_obra(self):

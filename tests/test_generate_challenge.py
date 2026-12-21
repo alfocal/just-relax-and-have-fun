@@ -21,7 +21,6 @@ def _make_http_stub(
     *,
     random_slugs=(),
     palettes: dict | None = None,
-    word_response=None,
     redirect_prefix: str = "/palette-list/",
     recorded_urls: list | None = None,
 ):
@@ -31,11 +30,6 @@ def _make_http_stub(
     def fake_http_get(url, *, follow_redirects=True):
         if recorded_urls is not None:
             recorded_urls.append(url)
-        if "random-word-api" in url:
-            if isinstance(word_response, Exception):
-                raise word_response
-            if word_response is not None:
-                return 200, {}, json.dumps(word_response).encode("utf-8")
         if url == "https://lospec.com/palette-list/random":
             if follow_redirects:
                 raise AssertionError("La petición a /random no debe seguir redirects automáticamente")
@@ -156,9 +150,8 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             words_file = root / "words_es.txt"
-            words_file.write_text("Faro\nVolcán\n", encoding="utf-8")
+            words_file.write_text("farol\n", encoding="utf-8")
             http_get = _make_http_stub(
-                word_response=["farol"],
                 random_slugs=["ink-and-cream"],
                 palettes={"ink-and-cream": {"name": "Ink and Cream", "author": "LNS", "colors": ["021a21", "e8dcd7"]}},
             )
@@ -219,7 +212,7 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             self.assertEqual(existing_md.read_text(encoding="utf-8"), "# Reto existente\n")
             self.assertFalse((root / "PixelArt" / "2027" / "w01").exists())
 
-    def test_falls_back_to_local_words_when_api_fails_and_skips_used_themes_and_palettes(self):
+    def test_draws_from_the_word_list_and_skips_used_themes_and_palettes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             prev_dir = root / "PixelArt" / "2026" / "w50"
@@ -235,7 +228,6 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             words_file.write_text("# comentario\nvolcan\nFaro\n", encoding="utf-8")
 
             http_get = _make_http_stub(
-                word_response=OSError("API caída"),
                 random_slugs=["vieja", "nueva"],
                 palettes={"nueva": {"name": "Nueva", "author": "", "colors": ["112233"]}},
             )
@@ -278,31 +270,7 @@ class CreateWeeklyChallengeTests(unittest.TestCase):
             self.assertFalse(result.challenge_path.exists())
             self.assertFalse(result.palette_path.exists())
 
-    def test_skips_invalid_and_already_used_words_returned_by_api(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            prev_dir = root / "PixelArt" / "2026" / "w50"
-            prev_dir.mkdir(parents=True)
-            (prev_dir / "challenge.md").write_text(
-                "# 🏆 Reto Pixel Art - Semana 50 (2026)\n- **💡 Tema:** **Árbol**\n",
-                encoding="utf-8",
-            )
-            http_get = _make_http_stub(
-                word_response=["a", "dos palabras", "arbol", "brújula"],
-                random_slugs=["test-pal"],
-                palettes={"test-pal": {"name": "Test Pal", "colors": ["ffffff"]}},
-            )
-
-            result = generate_challenge.create_weekly_challenge(
-                root,
-                date(2026, 12, 14),
-                http_get=http_get,
-            )
-
-            self.assertTrue(result.created)
-            self.assertEqual(result.theme, "Brújula")
-
-    def test_bundled_spanish_fallback_wordlist_is_populated_and_has_no_duplicates(self):
+    def test_bundled_spanish_wordlist_is_populated_and_has_no_duplicates(self):
         words = [
             line.strip()
             for line in (ROOT_DIR / "scripts" / "words_es.txt").read_text(encoding="utf-8").splitlines()
@@ -359,11 +327,11 @@ class ExtraDrawTests(unittest.TestCase):
             parejas=[("Brújula", "banco-pal", "carla", 13)],
         )
 
-    def draw(self, words, slugs, fallback=""):
+    def draw(self, words, slugs):
         words_file = self.root / "palabras.txt"
-        words_file.write_text(fallback, encoding="utf-8")
+        words_file.write_text("\n".join(words), encoding="utf-8")
         http_get = _make_http_stub(
-            word_response=words, random_slugs=slugs,
+            random_slugs=slugs,
             palettes={**LOSPEC_PALETTES, "mar": LOSPEC_PALETTES["banco-pal"], "roca": LOSPEC_PALETTES["otra-banco"]},
         )
         return generate_challenge.draw_extra(
@@ -375,10 +343,10 @@ class ExtraDrawTests(unittest.TestCase):
         theme, _ = self.draw(["libre"], ["azar-pal"])
         self.assertEqual(theme, "Libre")
 
-    def test_incluso_el_tema_libre_publicado_se_excluye_del_respaldo(self):
+    def test_incluso_el_tema_libre_publicado_se_excluye_de_la_lista(self):
         write_challenge(self.root, 2025, 50, "Libre", "nieve", extra=2)
         with self.assertRaisesRegex(RuntimeError, "Tema"):
-            self.draw(["sol", "brujula"], ["azar-pal"], fallback="Faro\nVOLCAN\nBrújula\nSol\nLibre\n")
+            self.draw(["Faro", "VOLCAN", "Brújula", "Sol", "Libre"], ["azar-pal"])
 
     def test_descarta_principales_extras_y_reservas_incluso_conjuntas(self):
         path = self.root / "banco/retos.json"
@@ -400,24 +368,23 @@ class BankDrawTests(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
 
-    def generate(self, *, seed=0, word_response=("farol",), random_slugs=("azar-pal",), **kwargs):
+    def generate(self, *, seed=0, words=("farol",), random_slugs=("azar-pal",), **kwargs):
+        words_file = self.root / "palabras.txt"
+        words_file.write_text("\n".join(words), encoding="utf-8")
         http_get = _make_http_stub(
-            word_response=list(word_response),
             random_slugs=random_slugs,
             palettes=LOSPEC_PALETTES,
         )
         return generate_challenge.create_weekly_challenge(
-            self.root, date(2026, 12, 14), http_get=http_get, rng=random.Random(seed), **kwargs
+            self.root, date(2026, 12, 14), words_file=words_file, http_get=http_get, rng=random.Random(seed), **kwargs
         )
 
-    def test_el_principal_falla_si_el_respaldo_solo_repite_un_extra_historico(self):
+    def test_el_principal_falla_si_la_lista_solo_repite_un_extra_historico(self):
         write_challenge(self.root, 2025, 50, "Faro", "otra-banco")
         write_challenge(self.root, 2025, 50, "Brújula", "banco-pal", extra=1)
-        words = self.root / "palabras.txt"
-        words.write_text("BRUJULA\nFaro\n", encoding="utf-8")
 
         with self.assertRaisesRegex(RuntimeError, "Tema"):
-            self.generate(word_response=["brujula", "faro"], words_file=words)
+            self.generate(words=["BRUJULA", "Faro"])
         self.assertFalse((self.root / "PixelArt/2026/w51").exists())
 
     def test_theme_comes_from_the_bank_and_the_challenge_mentions_who_proposed_it(self):
@@ -452,7 +419,7 @@ class BankDrawTests(unittest.TestCase):
         write_bank(self.root, parejas=[("Brújula", "banco-pal", "ana", 12)])
         result = self.generate(theme="Mar", random_slugs=("banco-pal", "azar-pal"), dry_run=True)
         self.assertEqual((result.theme, result.palette.slug), ("Mar", "azar-pal"))
-        result = self.generate(palette_slug="otra-banco", word_response=("brújula", "farol"), dry_run=True)
+        result = self.generate(palette_slug="otra-banco", words=("brújula", "farol"), dry_run=True)
         self.assertEqual((result.theme, result.palette.slug), ("Farol", "otra-banco"))
 
     def test_palette_comes_from_the_bank_on_its_own_while_the_theme_stays_random(self):
@@ -568,6 +535,11 @@ class GithubOutputTests(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self.output_path = self.root / "github_output.txt"
         self.output_path.touch()
+        words_file = self.root / "palabras.txt"
+        words_file.write_text("farol\n", encoding="utf-8")
+        words_patcher = mock.patch.object(generate_challenge, "DEFAULT_WORDS_FILE", words_file)
+        words_patcher.start()
+        self.addCleanup(words_patcher.stop)
         patcher = mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output_path)})
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -581,7 +553,6 @@ class GithubOutputTests(unittest.TestCase):
 
     def test_new_challenge_leaves_release_tag_title_notes_and_palette_asset(self):
         http_get = _make_http_stub(
-            word_response=["farol"],
             random_slugs=["ink-and-cream"],
             palettes={"ink-and-cream": {"name": "Ink and Cream", "author": "LNS", "colors": ["021a21", "e8dcd7"]}},
         )
@@ -648,7 +619,7 @@ class GithubOutputTests(unittest.TestCase):
         )
 
     def test_release_notes_mention_nobody_when_the_draw_is_random(self):
-        http_get = _make_http_stub(word_response=["farol"], random_slugs=["azar-pal"], palettes=LOSPEC_PALETTES)
+        http_get = _make_http_stub(random_slugs=["azar-pal"], palettes=LOSPEC_PALETTES)
 
         outputs = self.run_generator("--date", "2026-12-16", http_get=http_get)
 

@@ -128,7 +128,7 @@ just-relax-and-have-fun/
 │   ├── weekly_release.py      # Título, notas y .pal de la Release de cada semana
 │   ├── bank.py                # Banco de retos: lectura, escritura y lo que ya salió en un Reto
 │   ├── proposals.py           # Aceptación de Propuestas para el Banco de retos
-│   ├── words_es.txt           # Lista local de palabras en español de respaldo
+│   ├── words_es.txt           # Palabras en español para el Tema al azar
 │   └── preview.py             # Previsualización local de la galería, igual que en GitHub Pages
 ├── banco/
 │   └── retos.json             # Banco de retos: Temas y Paletas propuestos (empieza vacío)
