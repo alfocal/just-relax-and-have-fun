@@ -30,14 +30,12 @@ from public_urls import REPO_URL  # noqa: E402
 import weekly_release  # noqa: E402
 
 LOSPEC_BASE_URL = "https://lospec.com/palette-list"
-RANDOM_WORD_API_URL = "https://random-word-api.herokuapp.com/word?lang=es&number=10"
 DEFAULT_WORDS_FILE = SCRIPT_DIR / "words_es.txt"
 DEFAULT_TIMEZONE = ZoneInfo("Europe/Madrid")
 HTTP_TIMEOUT_SECONDS = 15
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 USER_AGENT = f"just-relax-and-have-fun/1.0 (+{REPO_URL})"
 HEX_DIGITS_RE = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
-SPANISH_WORD_RE = re.compile(r"^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]{3,20}$")
 
 MONTHS_ES = (
     "Enero",
@@ -281,28 +279,6 @@ def _load_local_words(words_file: Path) -> list[str]:
     return words
 
 
-def _fetch_word_from_api(used_themes: set[str], *, http_get) -> str | None:
-    try:
-        status, _, body = http_get(RANDOM_WORD_API_URL, follow_redirects=True)
-        if status != 200:
-            return None
-        payload = json.loads(body.decode("utf-8"))
-        if not isinstance(payload, list):
-            return None
-        for item in payload:
-            if not isinstance(item, str):
-                continue
-            word = item.strip()
-            if not SPANISH_WORD_RE.fullmatch(word):
-                continue
-            if bank.normalize_theme(word) in used_themes:
-                continue
-            return _format_theme(word)
-    except Exception:
-        return None
-    return None
-
-
 def _select_theme(
     used_themes: set[str],
     *,
@@ -330,18 +306,15 @@ def _select_theme(
         return _format_theme(entry.value, preserve_case=True), entry.proposed_by, palette
 
     reserved = {bank.normalize_theme(e.value) for e in bank_themes if e.paired_palette}
-    return _random_theme(used_themes | reserved, words_file=words_file, http_get=http_get, rng=rng), None, None
+    return _random_theme(used_themes | reserved, words_file=words_file, rng=rng), None, None
 
 
-def _random_theme(excluded: set[str], *, words_file: Path, http_get, rng: random.Random) -> str:
-    api_word = _fetch_word_from_api(excluded, http_get=http_get)
-    if api_word:
-        return api_word
-
+def _random_theme(excluded: set[str], *, words_file: Path, rng: random.Random) -> str:
+    """Palabra al azar de la lista propia: una API pública coló palabras en inglés («Scallywag»)."""
     local_words = [w for w in _load_local_words(words_file) if bank.normalize_theme(w) not in excluded]
     if not local_words:
         raise RuntimeError(
-            f"La API no ofreció un Tema disponible y no hay palabras de respaldo disponibles en {words_file}."
+            f"No queda ningún Tema disponible en {words_file}."
         )
     return _format_theme(rng.choice(local_words), preserve_case=True)
 
@@ -365,7 +338,6 @@ def draw_extra(
     theme = _random_theme(
         reserved_themes | used.themes,
         words_file=Path(words_file) if words_file is not None else DEFAULT_WORDS_FILE,
-        http_get=getter,
         rng=rng if rng is not None else random.Random(),
     )
     palette = fetch_lospec_palette(used_urls=used.palettes | reserved_palettes, http_get=getter)

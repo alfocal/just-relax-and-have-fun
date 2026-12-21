@@ -1,5 +1,4 @@
-# Lista local de palabras en español de respaldo para los retos semanales.
-# Se usa automáticamente si la API pública de palabras aleatorias no responde.
+# Palabras en español de las que sale al azar el Tema de un Reto cuando no lo da el Banco de retos.
 # Una palabra por línea; las líneas vacías o que empiezan por # se ignoran.
 
 Abeja
