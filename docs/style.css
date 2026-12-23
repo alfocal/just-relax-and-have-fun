@@ -221,6 +221,10 @@ body::before {
   font-size: 0.95rem;
 }
 
+.subtitle a {
+  color: var(--color-cyan);
+}
+
 .header-links {
   display: flex;
   align-items: center;
