@@ -19,8 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const FOLDER_PLACEHOLDER = 'tu-carpeta';
   // Carpeta válida: letras, números, «-», «_» y «.», sin empezar por punto (nada de «/» ni «..»)
   const FOLDER_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
-  // El enlace histórico abre el principal. Un extra añade, por ejemplo, /extra-1.
-  const WEEK_ROUTE_RE = /^#\/(\d{4})\/w(\d{1,2})(?:\/extra-([1-3]))?\/?$/i;
+  // El enlace histórico abre el principal. Un extra añade /extra-1 y el editor añade /dibujar.
+  const WEEK_ROUTE_RE = /^#\/(\d{4})\/w(\d{1,2})(?:\/extra-([1-3]))?(?:\/(dibujar))?\/?$/i;
 
   const state = {
     challenges: [],
@@ -98,9 +98,48 @@ document.addEventListener('DOMContentLoaded', () => {
   const participationStatus = document.getElementById('participation-status');
   const participationUpload = document.getElementById('participation-upload');
   const participationIssue = document.getElementById('participation-issue');
+  const participationDrawBlock = document.getElementById('participation-draw-block');
+  const participationDraw = document.getElementById('participation-draw');
   const participationClose = document.getElementById('participation-close');
   let participationChallenge = null;
   let participationTrigger = null;
+
+  // Editor de pixel art integrado (docs/editor.js)
+  let editorReturnUrl = null;
+  const pixelEditor = window.PixelArtEditor ? window.PixelArtEditor.init({
+    onParticipate: (challenge, trigger) => openParticipation(challenge, trigger),
+    onClose: () => {
+      const fallbackUrl = urlForWeek(
+        state.selectedWeek,
+        state.selectedWeek === 'all' ? 0 : selectedExtraOf(state.selectedWeek)
+      );
+      const targetUrl = editorReturnUrl || fallbackUrl;
+      editorReturnUrl = null;
+      if (new URL(targetUrl, window.location.href).href !== window.location.href) {
+        history.pushState(null, '', targetUrl);
+      }
+    }
+  }) : null;
+
+  function hasPaletteColors(challenge) {
+    return Array.isArray(challenge?.palette?.colors) && challenge.palette.colors.length > 0;
+  }
+
+  function openEditorFor(challenge, trigger = null, pushRoute = true) {
+    if (!pixelEditor || !hasPaletteColors(challenge)) return;
+    if (pushRoute) {
+      const currentHash = window.location.hash;
+      const isAlreadyEditorRoute = /\/dibujar\/?$/i.test(currentHash);
+      if (!isAlreadyEditorRoute) {
+        editorReturnUrl = window.location.pathname + window.location.search + currentHash;
+      }
+      const editorUrl = urlForWeek(weekKey(challenge), challenge.extra || 0, 'dibujar');
+      if (new URL(editorUrl, window.location.href).href !== window.location.href) {
+        history.pushState(null, '', editorUrl);
+      }
+    }
+    pixelEditor.open(challenge, trigger);
+  }
 
   // Fetch Gallery Data
   async function loadGalleryData() {
@@ -256,11 +295,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // La ruta es relativa a la página para funcionar también bajo /just-relax-and-have-fun/.
-  function urlForWeek(key, extra = 0) {
+  function urlForWeek(key, extra = 0, action = '') {
     const base = window.location.pathname + window.location.search;
     if (key === 'all') return base;
     const [year, week] = key.split('-');
-    return `${base}#/${year}/${week}${extra ? '/extra-' + extra : ''}`;
+    const extraPart = extra ? `/extra-${extra}` : '';
+    const actionPart = action ? `/${action}` : '';
+    return `${base}#/${year}/${week}${extraPart}${actionPart}`;
   }
 
   // Si la ruta no lleva a ningún Reto, vuelve a todas las semanas sin añadir historial.
@@ -269,12 +310,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const challenge = match && state.challenges.find(c =>
       Number(c.year) === Number(match[1]) && c.weekNumber === Number(match[2]) &&
       (c.extra || 0) === Number(match[3] || 0));
+    const wantsEditor = Boolean(match && match[4]);
+    const canOpenEditor = Boolean(challenge && wantsEditor && pixelEditor && hasPaletteColors(challenge));
     if (window.location.hash && !challenge) {
       history.replaceState(null, '', urlForWeek('all'));
+    } else if (challenge && wantsEditor && !canOpenEditor) {
+      history.replaceState(null, '', urlForWeek(weekKey(challenge), challenge.extra || 0));
     }
     const key = challenge ? weekKey(challenge) : 'all';
     const extra = challenge?.extra || 0;
     filterWeek.value = key;
+
+    if (canOpenEditor) {
+      if (!pixelEditor.isOpen() || pixelEditor.currentChallenge() !== challenge) {
+        editorReturnUrl = urlForWeek(key, extra);
+        pixelEditor.open(challenge);
+      }
+    } else if (pixelEditor && pixelEditor.isOpen()) {
+      editorReturnUrl = null;
+      pixelEditor.close(false);
+    }
+
     if (key === state.selectedWeek && (key === 'all' || extra === selectedExtraOf(key))) return false;
     // Atrás y adelante deben poder recuperar el Reto del historial aunque un
     // filtro aplicado después lo haya ocultado.
@@ -410,9 +466,14 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
       <div class="challenge-header-actions">
         ${challenge.dates ? `<span class="challenge-dates">📅 ${escapeHtml(challenge.dates)}</span>` : ''}
+        ${hasPaletteColors(challenge) ? '<button type="button" class="retro-btn btn-draw">🎨 Dibujar</button>' : ''}
         <button type="button" class="retro-btn btn-participate" aria-haspopup="dialog">✏️ Participa</button>
       </div>
     `;
+    const drawBtn = header.querySelector('.btn-draw');
+    if (drawBtn) {
+      drawBtn.addEventListener('click', () => openEditorFor(challenge, drawBtn, true));
+    }
     const participateBtn = header.querySelector('.btn-participate');
     participateBtn.addEventListener('click', () => openParticipation(challenge, participateBtn));
     card.appendChild(header);
@@ -640,6 +701,10 @@ document.addEventListener('DOMContentLoaded', () => {
     participationWeek.textContent =
       `Subirás tu Obra al ${destination} de la semana ${challenge.weekNumber} (${challenge.year}), con el Tema «${challenge.theme}».`;
     participationFolder.value = readSavedFolder();
+    if (participationDrawBlock) {
+      const showDraw = hasPaletteColors(challenge) && !(pixelEditor && pixelEditor.isOpen());
+      participationDrawBlock.hidden = !showDraw;
+    }
     updateParticipation();
     participationSheet.showModal();
     participationFolder.focus();
@@ -680,6 +745,14 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       participationUpload.click();
     });
+    if (participationDraw) {
+      participationDraw.addEventListener('click', () => {
+        const challenge = participationChallenge;
+        const trigger = participationTrigger;
+        closeParticipation();
+        if (challenge) openEditorFor(challenge, trigger, true);
+      });
+    }
   }
 
   // Modal Functions
