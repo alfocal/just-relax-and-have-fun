@@ -220,11 +220,108 @@
         <p class="participation-help">Arrastra allí tu imagen, tu <code>.aseprite</code> y tu timelapse, y confirma el commit.</p>
         <a class="retro-btn participation-issue" id="participation-issue" href="#" target="_blank" rel="noopener">📱 Participar por issue</a>
         <p class="participation-help">Más cómodo desde el móvil o el iPad: rellena un formulario con la imagen adjunta y un bot la publica. Solo para colaboradores.</p>
+        <div class="participation-draw-block" id="participation-draw-block">
+          <button type="button" class="retro-btn btn-draw" id="participation-draw">🎨 Dibujar en el editor</button>
+          <p class="participation-help">Crea tu Obra de 32×32 px directamente aquí con la Paleta de este Reto.</p>
+        </div>
       </form>
       <p class="participation-guide"><a href="https://github.com/alfocal/just-relax-and-have-fun/blob/main/PixelArt/README.md#-cómo-participar-y-subir-tu-obra" target="_blank" rel="noopener">📜 ¿Primera vez? Lee cómo participar</a></p>
     </div>
   </dialog>
 
+  <!-- Editor de pixel art 32×32 integrado en la galería (editor.js) -->
+  <div id="pixel-editor" class="editor-overlay" role="dialog" aria-modal="true" aria-labelledby="editor-theme" aria-hidden="true">
+    <header class="editor-topbar">
+      <div class="editor-topbar-meta">
+        <span class="week-tag" id="editor-week">W01 · 2026</span>
+        <h2 class="editor-theme" id="editor-theme">Tema</h2>
+        <span class="editor-palette-meta">
+          <span id="editor-palette-name">Paleta</span> · <span id="editor-palette-count">0 colores</span>
+        </span>
+      </div>
+      <div class="editor-topbar-actions">
+        <span class="editor-coords" id="editor-coords" title="Posición del píxel (X, Y)">—</span>
+        <span class="editor-status" id="editor-status" role="status" aria-live="polite"></span>
+        <button type="button" class="modal-close editor-close" id="editor-close-btn" aria-label="Cerrar editor">&times;</button>
+      </div>
+    </header>
+
+    <div class="editor-workspace">
+      <div class="editor-stage" id="editor-stage">
+        <div class="editor-canvas-frame checker-bg" id="editor-canvas-frame">
+          <canvas id="editor-canvas" width="32" height="32"></canvas>
+          <div id="editor-grid-overlay" class="editor-grid-overlay" aria-hidden="true"></div>
+          <div id="editor-mirror-guide" class="editor-mirror-guide" aria-hidden="true" hidden></div>
+        </div>
+      </div>
+
+      <aside class="editor-sidebar" aria-label="Controles del editor">
+        <section class="editor-section">
+          <h3 class="control-label">Herramientas</h3>
+          <div class="editor-btn-grid">
+            <button type="button" class="btn-sm active" data-tool="pencil" aria-pressed="true" title="Lápiz (B)">✏️ Lápiz</button>
+            <button type="button" class="btn-sm" data-tool="eraser" aria-pressed="false" title="Borrador (E o clic derecho)">🩹 Borrar</button>
+            <button type="button" class="btn-sm" data-tool="fill" aria-pressed="false" title="Bote de pintura (G)">🪣 Relleno</button>
+            <button type="button" class="btn-sm" data-tool="eyedropper" aria-pressed="false" title="Cuentagotas (I o Alt+clic)">🧪 Gotero</button>
+          </div>
+          <div class="editor-btn-grid editor-btn-grid-compact">
+            <button type="button" class="btn-sm" id="editor-undo" disabled title="Deshacer (Ctrl/Cmd+Z)">↩️ Deshacer</button>
+            <button type="button" class="btn-sm" id="editor-redo" disabled title="Rehacer (Ctrl/Cmd+Shift+Z)">↪️ Rehacer</button>
+            <button type="button" class="btn-sm" id="editor-mirror" aria-pressed="false" title="Espejo horizontal (M)">🪞 Espejo</button>
+            <button type="button" class="btn-sm active" id="editor-grid" aria-pressed="true" title="Mostrar u ocultar cuadrícula"># Cuadrícula</button>
+            <button type="button" class="btn-sm editor-btn-danger" id="editor-clear" title="Limpiar todo el lienzo">🧹 Limpiar</button>
+          </div>
+        </section>
+
+        <section class="editor-section">
+          <div class="editor-section-header">
+            <h3 class="control-label">Paleta del Reto</h3>
+            <span class="editor-active-color-pill">
+              <span class="editor-active-swatch" id="editor-active-color"></span>
+              <code id="editor-active-hex">#000000</code>
+            </span>
+          </div>
+          <div class="editor-palette-grid" id="editor-palette" role="group" aria-label="Colores de la Paleta"></div>
+        </section>
+
+        <section class="editor-section editor-view-section">
+          <div>
+            <h3 class="control-label">Zoom</h3>
+            <div class="btn-group">
+              <button type="button" class="btn-sm active" data-editor-zoom="1" aria-pressed="true">Ajustar</button>
+              <button type="button" class="btn-sm" data-editor-zoom="2" aria-pressed="false">2x</button>
+              <button type="button" class="btn-sm" data-editor-zoom="4" aria-pressed="false">4x</button>
+            </div>
+          </div>
+          <div>
+            <h3 class="control-label">Fondo</h3>
+            <div class="btn-group">
+              <button type="button" class="btn-sm active" data-editor-bg="checker" aria-pressed="true">Transparente</button>
+              <button type="button" class="btn-sm" data-editor-bg="dark" aria-pressed="false">Oscuro</button>
+              <button type="button" class="btn-sm" data-editor-bg="light" aria-pressed="false">Claro</button>
+            </div>
+          </div>
+          <p class="editor-touch-hint">Con zoom activo, desplaza el lienzo con dos dedos.</p>
+        </section>
+
+        <section class="editor-section editor-export-section">
+          <h3 class="control-label">Exportar y entregar</h3>
+          <div class="btn-group" role="group" aria-label="Escala de exportación">
+            <button type="button" class="btn-sm active" data-export-scale="1" aria-pressed="true">1x (32px)</button>
+            <button type="button" class="btn-sm" data-export-scale="8" aria-pressed="false">8x (256px)</button>
+            <button type="button" class="btn-sm" data-export-scale="16" aria-pressed="false">16x (512px)</button>
+          </div>
+          <div class="editor-export-actions">
+            <button type="button" class="retro-btn" id="editor-download">⬇️ Descargar PNG</button>
+            <button type="button" class="retro-btn btn-secondary" id="editor-copy">📋 Copiar imagen</button>
+            <button type="button" class="retro-btn btn-participate" id="editor-participate" aria-haspopup="dialog">✏️ Participa</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="editor.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
