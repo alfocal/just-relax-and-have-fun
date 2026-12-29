@@ -248,11 +248,13 @@
 
     <div class="editor-workspace">
       <div class="editor-stage" id="editor-stage">
-        <div class="editor-canvas-frame checker-bg" id="editor-canvas-frame">
+        <div class="editor-canvas-frame" id="editor-canvas-frame">
+          <canvas id="editor-checker" class="editor-checker" width="32" height="32" aria-hidden="true"></canvas>
           <canvas id="editor-canvas" width="32" height="32"></canvas>
-          <div id="editor-grid-overlay" class="editor-grid-overlay" aria-hidden="true"></div>
+          <svg id="editor-grid-overlay" class="editor-grid-overlay" viewBox="0 0 32 32" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div id="editor-mirror-guide" class="editor-mirror-guide" aria-hidden="true" hidden></div>
         </div>
+        <button type="button" id="editor-zoom-pill" class="editor-zoom-pill" hidden title="Volver a ajustar el lienzo (1x)">1x · Ajustar</button>
       </div>
 
       <aside class="editor-sidebar" aria-label="Controles del editor">
@@ -291,6 +293,7 @@
               <button type="button" class="btn-sm active" data-editor-zoom="1" aria-pressed="true">Ajustar</button>
               <button type="button" class="btn-sm" data-editor-zoom="2" aria-pressed="false">2x</button>
               <button type="button" class="btn-sm" data-editor-zoom="4" aria-pressed="false">4x</button>
+              <button type="button" class="btn-sm" data-editor-zoom="8" aria-pressed="false">8x</button>
             </div>
           </div>
           <div>
@@ -301,7 +304,7 @@
               <button type="button" class="btn-sm" data-editor-bg="light" aria-pressed="false">Claro</button>
             </div>
           </div>
-          <p class="editor-touch-hint">Con zoom activo, desplaza el lienzo con dos dedos.</p>
+          <p class="editor-touch-hint">Pellizca con dos dedos para hacer zoom y desplazar el lienzo.</p>
         </section>
 
         <section class="editor-section editor-export-section">

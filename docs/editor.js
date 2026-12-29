@@ -11,6 +11,10 @@
   const GRID_SIZE = 32;
   const PIXEL_COUNT = GRID_SIZE * GRID_SIZE;
   const MAX_HISTORY = 50;
+  const MIN_ZOOM = 1;
+  const MAX_ZOOM = 8;
+  const ZOOM_EPSILON = 0.01;
+  const TAP_MOVE_TOLERANCE = 16;
   const DRAFT_STORAGE_PREFIX = 'just-relax-and-have-fun:borrador:';
 
   function normalizeHex(color) {
@@ -62,10 +66,13 @@
 
     const stage = document.getElementById('editor-stage');
     const canvasFrame = document.getElementById('editor-canvas-frame');
+    const checkerCanvas = document.getElementById('editor-checker');
+    const checkerCtx = checkerCanvas ? checkerCanvas.getContext('2d') : null;
     const canvas = document.getElementById('editor-canvas');
     const ctx = canvas.getContext('2d');
     const gridOverlay = document.getElementById('editor-grid-overlay');
     const mirrorGuide = document.getElementById('editor-mirror-guide');
+    const zoomPill = document.getElementById('editor-zoom-pill');
     const coordsEl = document.getElementById('editor-coords');
     const statusEl = document.getElementById('editor-status');
 
@@ -117,9 +124,37 @@
     let strokeBeforeSnapshot = null;
 
     let isPanning = false;
+    let isPinchPanning = false;
     let panPointerId = null;
     let panLastMidX = 0;
     let panLastMidY = 0;
+    let pinchLastDist = 0;
+    let pendingTap = null;
+    let hadMultiTouch = false;
+
+    function buildGridOverlay() {
+      if (!gridOverlay || gridOverlay.tagName.toLowerCase() !== 'svg') return;
+      const segments = [];
+      for (let i = 1; i < GRID_SIZE; i += 1) {
+        segments.push(`M${i} 0V${GRID_SIZE}`, `M0 ${i}H${GRID_SIZE}`);
+      }
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', segments.join(' '));
+      gridOverlay.replaceChildren(path);
+    }
+
+    function renderChecker() {
+      if (!checkerCtx) return;
+      const styles = getComputedStyle(document.documentElement);
+      const light = styles.getPropertyValue('--checker-light').trim() || '#1e2235';
+      const dark = styles.getPropertyValue('--checker-dark').trim() || '#151827';
+      for (let y = 0; y < GRID_SIZE; y += 1) {
+        for (let x = 0; x < GRID_SIZE; x += 1) {
+          checkerCtx.fillStyle = (x + y) % 2 === 0 ? light : dark;
+          checkerCtx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
 
     function setStatus(message, isError = false) {
       if (!statusEl) return;
@@ -350,10 +385,10 @@
 
     function setBackground(bg) {
       state.bg = bg;
-      canvasFrame.classList.remove('checker-bg', 'bg-dark', 'bg-light');
-      if (bg === 'checker') canvasFrame.classList.add('checker-bg');
-      else if (bg === 'dark') canvasFrame.classList.add('bg-dark');
+      canvasFrame.classList.remove('bg-dark', 'bg-light');
+      if (bg === 'dark') canvasFrame.classList.add('bg-dark');
       else if (bg === 'light') canvasFrame.classList.add('bg-light');
+      if (checkerCanvas) checkerCanvas.hidden = bg !== 'checker';
 
       bgButtons.forEach(btn => {
         const active = btn.dataset.editorBg === bg;
@@ -382,7 +417,7 @@
     }
 
     function clampPan() {
-      if (state.zoom <= 1) {
+      if (state.zoom <= MIN_ZOOM) {
         state.panX = 0;
         state.panY = 0;
         return;
@@ -397,26 +432,63 @@
 
     function applyViewportTransform() {
       const frameSize = state.baseSize * state.zoom;
-      const cellSize = frameSize / GRID_SIZE;
       clampPan();
       canvasFrame.style.width = `${frameSize}px`;
       canvasFrame.style.height = `${frameSize}px`;
-      canvasFrame.style.setProperty('--editor-cell', `${cellSize}px`);
       canvasFrame.style.transform = `translate(${state.panX}px, ${state.panY}px)`;
     }
 
-    function setZoom(zoom) {
-      state.zoom = zoom;
-      if (zoom === 1) {
-        state.panX = 0;
-        state.panY = 0;
-      }
+    function formatZoom(zoom) {
+      const rounded = Math.round(zoom * 10) / 10;
+      return Number.isInteger(rounded) ? `${rounded}x` : `${rounded.toFixed(1)}x`;
+    }
+
+    function updateZoomUI() {
       zoomButtons.forEach(btn => {
-        const active = Number(btn.dataset.editorZoom) === zoom;
+        const active = Math.abs(state.zoom - Number(btn.dataset.editorZoom)) < ZOOM_EPSILON;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', String(active));
       });
+      if (zoomPill) {
+        const zoomed = state.zoom > MIN_ZOOM;
+        zoomPill.hidden = !zoomed;
+        if (zoomed) {
+          zoomPill.textContent = `${formatZoom(state.zoom)} · Ajustar`;
+        }
+      }
+    }
+
+    function setZoomAtPoint(nextZoom, anchorX = null, anchorY = null) {
+      const prevZoom = state.zoom;
+      let clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
+      if (clamped < prevZoom && clamped < MIN_ZOOM + ZOOM_EPSILON) {
+        clamped = MIN_ZOOM;
+      }
+
+      if (clamped === MIN_ZOOM) {
+        state.zoom = MIN_ZOOM;
+        state.panX = 0;
+        state.panY = 0;
+      } else if (prevZoom > 0 && Math.abs(clamped - prevZoom) > 1e-6) {
+        const ratio = clamped / prevZoom;
+        const rect = stage.getBoundingClientRect();
+        const stageCenterX = rect.left + rect.width / 2;
+        const stageCenterY = rect.top + rect.height / 2;
+        const relX = (anchorX === null ? stageCenterX : anchorX) - stageCenterX;
+        const relY = (anchorY === null ? stageCenterY : anchorY) - stageCenterY;
+        state.panX = relX - (relX - state.panX) * ratio;
+        state.panY = relY - (relY - state.panY) * ratio;
+        state.zoom = clamped;
+      } else {
+        state.zoom = clamped;
+      }
+
+      updateZoomUI();
       applyViewportTransform();
+    }
+
+    function setZoom(zoom) {
+      setZoomAtPoint(zoom, null, null);
     }
 
     function renderPalette() {
@@ -449,11 +521,14 @@
       return { x, y };
     }
 
-    function twoPointerMidpoint() {
+    function twoPointerMetrics() {
       const pts = Array.from(activePointers.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
       return {
-        x: (pts[0].x + pts[1].x) / 2,
-        y: (pts[0].y + pts[1].y) / 2
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+        dist: Math.hypot(dx, dy)
       };
     }
 
@@ -469,6 +544,18 @@
       strokeBeforeSnapshot = null;
       lastPixelX = -1;
       lastPixelY = -1;
+    }
+
+    function runInstantTool(tool, pt) {
+      if (tool === 'eyedropper') {
+        pickColorAt(pt.x, pt.y);
+      } else if (tool === 'fill') {
+        const fillColor = state.activeColor;
+        if (fillColor && floodFill(pt.x, pt.y, fillColor)) {
+          pushHistory();
+          saveDraft();
+        }
+      }
     }
 
     function handlePointerDown(e) {
@@ -489,7 +576,7 @@
 
       // Botón central en escritorio: desplazar cuando hay zoom
       if (e.pointerType === 'mouse' && e.button === 1) {
-        if (state.zoom > 1) {
+        if (state.zoom > MIN_ZOOM) {
           isPanning = true;
           panPointerId = e.pointerId;
           panLastMidX = e.clientX;
@@ -498,18 +585,21 @@
         return;
       }
 
-      // Dos dedos en táctil: modo desplazamiento (anula cualquier punto accidental del primer dedo)
+      // Dos dedos en táctil: pellizco (zoom continuo) + desplazamiento simultáneo
       if (activePointers.size >= 2) {
+        hadMultiTouch = true;
         cancelOngoingStroke();
-        if (state.zoom > 1) {
-          isPanning = true;
-          panPointerId = null;
-          const mid = twoPointerMidpoint();
-          panLastMidX = mid.x;
-          panLastMidY = mid.y;
-        }
+        pendingTap = null;
+        isPinchPanning = true;
+        panPointerId = null;
+        const metrics = twoPointerMetrics();
+        panLastMidX = metrics.midX;
+        panLastMidY = metrics.midY;
+        pinchLastDist = metrics.dist;
         return;
       }
+
+      if (hadMultiTouch) return;
 
       const pt = pixelFromClientPoint(e.clientX, e.clientY);
       if (!pt) return;
@@ -521,16 +611,18 @@
         effectiveTool = 'eyedropper';
       }
 
-      if (effectiveTool === 'eyedropper') {
-        pickColorAt(pt.x, pt.y);
-        return;
-      }
-
-      if (effectiveTool === 'fill') {
-        const fillColor = state.activeColor;
-        if (fillColor && floodFill(pt.x, pt.y, fillColor)) {
-          pushHistory();
-          saveDraft();
+      if (effectiveTool === 'eyedropper' || effectiveTool === 'fill') {
+        if (e.pointerType === 'mouse') {
+          runInstantTool(effectiveTool, pt);
+        } else {
+          // En táctil, esperar a soltar un toque simple para no disparar al iniciar un pellizco
+          pendingTap = {
+            pointerId: e.pointerId,
+            tool: effectiveTool,
+            startX: e.clientX,
+            startY: e.clientY,
+            pixel: pt
+          };
         }
         return;
       }
@@ -562,21 +654,35 @@
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       }
 
-      if (isPanning) {
+      if (isPinchPanning && activePointers.size >= 2) {
         e.preventDefault();
-        if (panPointerId !== null && e.pointerId === panPointerId) {
-          state.panX += e.clientX - panLastMidX;
-          state.panY += e.clientY - panLastMidY;
-          panLastMidX = e.clientX;
-          panLastMidY = e.clientY;
+        const metrics = twoPointerMetrics();
+        state.panX += metrics.midX - panLastMidX;
+        state.panY += metrics.midY - panLastMidY;
+        if (pinchLastDist > 8 && metrics.dist > 8) {
+          setZoomAtPoint(state.zoom * (metrics.dist / pinchLastDist), metrics.midX, metrics.midY);
+        } else {
           applyViewportTransform();
-        } else if (activePointers.size >= 2) {
-          const mid = twoPointerMidpoint();
-          state.panX += mid.x - panLastMidX;
-          state.panY += mid.y - panLastMidY;
-          panLastMidX = mid.x;
-          panLastMidY = mid.y;
-          applyViewportTransform();
+        }
+        panLastMidX = metrics.midX;
+        panLastMidY = metrics.midY;
+        pinchLastDist = metrics.dist;
+        return;
+      }
+
+      if (isPanning && panPointerId !== null && e.pointerId === panPointerId) {
+        e.preventDefault();
+        state.panX += e.clientX - panLastMidX;
+        state.panY += e.clientY - panLastMidY;
+        panLastMidX = e.clientX;
+        panLastMidY = e.clientY;
+        applyViewportTransform();
+        return;
+      }
+
+      if (pendingTap && e.pointerId === pendingTap.pointerId) {
+        if (Math.hypot(e.clientX - pendingTap.startX, e.clientY - pendingTap.startY) > TAP_MOVE_TOLERANCE) {
+          pendingTap = null;
         }
         return;
       }
@@ -596,28 +702,81 @@
       lastPixelY = pt.y;
     }
 
-    function handlePointerEnd(e) {
+    function handlePointerEnd(e, cancelled = false) {
       activePointers.delete(e.pointerId);
 
-      if (isPanning) {
-        if (panPointerId === e.pointerId || activePointers.size < 2) {
-          isPanning = false;
-          panPointerId = null;
+      if (isPinchPanning) {
+        if (activePointers.size < 2) {
+          isPinchPanning = false;
+          pinchLastDist = 0;
+          if (state.zoom < MIN_ZOOM + ZOOM_EPSILON) {
+            setZoom(MIN_ZOOM);
+          }
+        } else {
+          const metrics = twoPointerMetrics();
+          panLastMidX = metrics.midX;
+          panLastMidY = metrics.midY;
+          pinchLastDist = metrics.dist;
+        }
+      }
+
+      if (isPanning && panPointerId === e.pointerId) {
+        isPanning = false;
+        panPointerId = null;
+      }
+
+      if (pendingTap && e.pointerId === pendingTap.pointerId) {
+        const tap = pendingTap;
+        pendingTap = null;
+        if (!cancelled && !hadMultiTouch) {
+          runInstantTool(tap.tool, tap.pixel);
         }
       }
 
       if (isDrawing && e.pointerId === drawPointerId) {
-        const changed = strokeChanged;
-        isDrawing = false;
-        drawPointerId = null;
-        strokeChanged = false;
-        strokeBeforeSnapshot = null;
-        lastPixelX = -1;
-        lastPixelY = -1;
-        if (changed) {
-          pushHistory();
-          saveDraft();
+        if (cancelled) {
+          cancelOngoingStroke();
+        } else {
+          const changed = strokeChanged;
+          isDrawing = false;
+          drawPointerId = null;
+          strokeChanged = false;
+          strokeBeforeSnapshot = null;
+          lastPixelX = -1;
+          lastPixelY = -1;
+          if (changed) {
+            pushHistory();
+            saveDraft();
+          }
         }
+      }
+
+      if (activePointers.size === 0) {
+        hadMultiTouch = false;
+      }
+    }
+
+    function wheelDeltaPixels(e) {
+      const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 400 : 1);
+      return { dx: e.deltaX * unit, dy: e.deltaY * unit };
+    }
+
+    function handleWheel(e) {
+      if (!state.open) return;
+      const { dx, dy } = wheelDeltaPixels(e);
+      // Pellizco en trackpad (ctrlKey) o Ctrl/Cmd+rueda: zoom centrado en el puntero
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const factor = Math.max(0.5, Math.min(2, Math.exp(-dy * 0.01)));
+        setZoomAtPoint(state.zoom * factor, e.clientX, e.clientY);
+        return;
+      }
+      // Rueda / dos dedos en trackpad sin Ctrl: desplazar el lienzo cuando hay zoom
+      if (state.zoom > MIN_ZOOM) {
+        e.preventDefault();
+        state.panX -= dx;
+        state.panY -= dy;
+        applyViewportTransform();
       }
     }
 
@@ -764,6 +923,11 @@
       activePointers.clear();
       isDrawing = false;
       isPanning = false;
+      isPinchPanning = false;
+      panPointerId = null;
+      pinchLastDist = 0;
+      pendingTap = null;
+      hadMultiTouch = false;
 
       // Metadatos del Reto en la cabecera
       weekBadge.textContent = `${challenge.week.toUpperCase()} · ${challenge.year}` +
@@ -777,6 +941,7 @@
       state.pixels = draft || new Array(PIXEL_COUNT).fill(null);
       resetHistory();
       renderPalette();
+      renderChecker();
       setActiveColor(uniqueColors[0]);
       setTool('pencil');
       setBackground(state.bg);
@@ -809,6 +974,11 @@
       activePointers.clear();
       isDrawing = false;
       isPanning = false;
+      isPinchPanning = false;
+      panPointerId = null;
+      pinchLastDist = 0;
+      pendingTap = null;
+      hadMultiTouch = false;
 
       overlay.classList.remove('open');
       overlay.setAttribute('aria-hidden', 'true');
@@ -820,6 +990,17 @@
         trigger.focus();
       }
       if (notify) onClose();
+    }
+
+    // Inicialización visual de la cuadrícula y del damero 1:1
+    buildGridOverlay();
+    renderChecker();
+    if (typeof MutationObserver !== 'undefined') {
+      const appearanceObserver = new MutationObserver(() => renderChecker());
+      appearanceObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-appearance']
+      });
     }
 
     // Eventos de la interfaz
@@ -834,6 +1015,13 @@
     bgButtons.forEach(btn => btn.addEventListener('click', () => setBackground(btn.dataset.editorBg)));
     zoomButtons.forEach(btn => btn.addEventListener('click', () => setZoom(Number(btn.dataset.editorZoom))));
     scaleButtons.forEach(btn => btn.addEventListener('click', () => setExportScale(Number(btn.dataset.exportScale))));
+    if (zoomPill) {
+      zoomPill.addEventListener('pointerdown', e => e.stopPropagation());
+      zoomPill.addEventListener('pointermove', e => e.stopPropagation());
+      zoomPill.addEventListener('pointerup', e => e.stopPropagation());
+      zoomPill.addEventListener('wheel', e => e.stopPropagation());
+      zoomPill.addEventListener('click', () => setZoom(MIN_ZOOM));
+    }
 
     downloadBtn.addEventListener('click', handleDownload);
     copyBtn.addEventListener('click', handleCopy);
@@ -841,11 +1029,14 @@
       if (state.challenge) onParticipate(state.challenge, participateBtn);
     });
 
-    // Eventos de dibujo y navegación táctil en el escenario del lienzo
+    // Eventos de dibujo y navegación táctil/escritorio en el escenario del lienzo
     stage.addEventListener('pointerdown', handlePointerDown);
     stage.addEventListener('pointermove', handlePointerMove);
-    stage.addEventListener('pointerup', handlePointerEnd);
-    stage.addEventListener('pointercancel', handlePointerEnd);
+    stage.addEventListener('pointerup', e => handlePointerEnd(e, false));
+    stage.addEventListener('pointercancel', e => handlePointerEnd(e, true));
+    stage.addEventListener('wheel', handleWheel, { passive: false });
+    stage.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+    stage.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
     stage.addEventListener('pointerleave', () => {
       if (coordsEl && !isDrawing) coordsEl.textContent = '—';
     });
